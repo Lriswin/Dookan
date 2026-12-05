@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ t.your_order_cart }} — {{ shop.shop_name }} | DOKAN{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h4 fw-bolder mb-0"><i class="bi bi-cart3 text-success me-1"></i> {{ t.your_order_cart }} ({{ shop.shop_name }})</h1>
+  <a href="{{ url_for('customer_products', shop_code=shop.shop_code) }}" class="btn btn-outline-secondary btn-sm rounded-3">
+    <i class="bi bi-plus-lg me-1"></i> {{ t.add_more_items }}
+  </a>
+</div>
+
+{% if cart_items %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3">{{ t.selected_items }}</h2>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr><th>{{ t.product }}</th><th>{{ t.price }}</th><th>{{ t.qty }}</th><th class="text-end">{{ t.subtotal }}</th></tr>
+          </thead>
+          <tbody>
+            {% for item in cart_items %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <img src="{{ url_for('static', filename='images/products/' + item.product.image) }}" width="38" height="38" alt="">
+                  <div class="fw-bold small">{{ item.product.name }}</div>
+                </div>
+              </td>
+              <td class="small">Rs {{ "%.0f"|format(item.product.price) }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('customer_cart_update') }}" class="d-flex align-items-center gap-1" style="max-width: 130px;">
+                  <input type="hidden" name="product_id" value="{{ item.product.product_id }}">
+                  <input type="number" name="qty" value="{{ item.qty }}" min="0" max="{{ item.product.stock }}" class="form-control form-control-sm text-center">
+                  <button type="submit" class="btn btn-sm btn-outline-success">{{ t.set }}</button>
+                </form>
+              </td>
+              <td class="text-end fw-bold">Rs {{ "%.0f"|format(item.line_total) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3">{{ t.delivery_payment_opts }}</h2>
+      <form method="POST" action="{{ url_for('customer_place_order') }}">
+        <div class="mb-3">
+          <label class="form-label small fw-bold">{{ t.delivery_type_1 }}</label>
+          <div class="form-check p-2 border rounded-3 mb-2">
+            <input class="form-check-input ms-1 me-2" type="radio" name="delivery_type" id="delHome" value="Home Delivery" checked onchange="recalcTotal()">
+            <label class="form-check-label fw-semibold" for="delHome">
+              {{ t.home_delivery }} (+ Rs {{ shop.delivery_charge }})
+            </label>
+          </div>
+          <div class="form-check p-2 border rounded-3">
+            <input class="form-check-input ms-1 me-2" type="radio" name="delivery_type" id="delPick" value="Pickup from Shop" onchange="recalcTotal()">
+            <label class="form-check-label fw-semibold" for="delPick">
+              {{ t.pickup_shop }}
+            </label>
+          </div>
+        </div>
+
+        <div id="addressGroup">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">{{ t.delivery_address_lbl }}</label>
+            <input type="text" name="address" class="form-control" value="{{ customer.address }}" placeholder="{{ t.landmark_ph }}">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-5">
+            <label class="form-label small fw-semibold">{{ t.phone }}</label>
+            <input type="text" name="phone" class="form-control" value="{{ customer.mobile }}" required>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold">{{ t.note_for_pasale }}</label>
+            <input type="text" name="note" class="form-control" placeholder="Gate ma aayera call garnu">
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold">{{ t.payment_type_2 }}</label>
+          <select name="payment_type" id="payTypeSelect" class="form-select" onchange="toggleOnlineBox()">
+            <option value="Cash on Delivery">{{ t.cod }}</option>
+            <option value="Pay Udharo">{{ t.pay_udharo }}</option>
+            <option value="Pay Now Online">{{ t.pay_online }}</option>
+          </select>
+        </div>
+
+        <div id="onlinePayBox" class="d-none bg-light p-3 rounded-4 border mb-3">
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <img src="{{ url_for('static', filename='images/wallet-qr.svg') }}" width="64" height="64" alt="QR">
+            <div class="small">
+              <div class="fw-bold">Scan &amp; Pay (Simulated Demo)</div>
+              <div>eSewa / Khalti: <code>{{ shop.esewa_id }}</code></div>
+            </div>
+          </div>
+          <div class="row g-2">
+            <div class="col-5">
+              <select name="online_method" class="form-select form-select-sm">
+                <option value="eSewa">eSewa</option>
+                <option value="Khalti">Khalti</option>
+                <option value="Bank QR">Bank QR</option>
+              </select>
+            </div>
+            <div class="col-7">
+              <input type="text" name="online_ref" class="form-control form-control-sm" placeholder="Txn ID e.g. ESW-55210">
+            </div>
+          </div>
+        </div>
+
+        <div class="border-top pt-3 mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span>{{ t.items_subtotal }}</span>
+            <span>Rs {{ "%.0f"|format(subtotal) }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-1">
+            <span>{{ t.delivery_charge }}</span>
+            <span id="delChargeDisplay">Rs {{ shop.delivery_charge }}</span>
+          </div>
+          <div class="d-flex justify-content-between fs-5 fw-bolder text-success">
+            <span>{{ t.grand_total }}</span>
+            <span id="grandTotalDisplay">Rs {{ "%.0f"|format(subtotal + shop.delivery_charge) }}</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-dokan w-100 py-2 fs-6">
+          <i class="bi bi-check-circle-fill me-1"></i> {{ t.place_order }}
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="dk-card p-5 text-center">
+  <img src="{{ url_for('static', filename='images/products/grocery.svg') }}" width="72" height="72" class="mb-3" alt="">
+  <h2 class="h5 fw-bold">{{ t.cart_empty_title }}</h2>
+  <p class="text-muted small">{{ t.cart_empty_sub }} {{ shop.shop_name }}.</p>
+  <a href="{{ url_for('customer_products', shop_code=shop.shop_code) }}" class="btn btn-dokan">{{ t.browse_products }}</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const subtotal = {{ subtotal }};
+  const delFee = {{ shop.delivery_charge }};
+  function recalcTotal() {
+    const isHome = document.getElementById('delHome').checked;
+    const fee = isHome ? delFee : 0;
+    document.getElementById('delChargeDisplay').textContent = 'Rs ' + fee;
+    document.getElementById('grandTotalDisplay').textContent = 'Rs ' + Math.round(subtotal + fee);
+    document.getElementById('addressGroup').classList.toggle('d-none', !isHome);
+  }
+  function toggleOnlineBox() {
+    const val = document.getElementById('payTypeSelect').value;
+    document.getElementById('onlinePayBox').classList.toggle('d-none', val !== 'Pay Now Online');
+  }
+</script>
+{% endblock %}

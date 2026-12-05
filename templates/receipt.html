@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ t.bill_receipt }} {{ order.order_id }} — DOKAN{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="dk-card p-4">
+      <div class="text-center border-bottom pb-3 mb-3">
+        <img src="{{ url_for('static', filename='images/dokan-logo.svg') }}" width="44" height="44" alt="DOKAN D">
+        <h1 class="h5 fw-bolder mt-2 mb-0">{{ shop.shop_name }}</h1>
+        <div class="small text-muted">{{ shop.address }} · Tel: {{ shop.phone }}</div>
+        <div class="badge text-bg-dark mt-2">{{ t.bill_receipt }}: {{ order.order_id }}</div>
+      </div>
+
+      <div class="small mb-3">
+        <div><strong>{{ t.customer }}:</strong> {{ customer.name }} ({{ order.phone }})</div>
+        <div><strong>{{ t.date }}:</strong> {{ order.created_at }}</div>
+        <div><strong>{{ t.delivery_charge }} / Type:</strong> {{ order.delivery_type }} — {{ order.address }}</div>
+        <div><strong>Payment:</strong> {{ order.payment_type }} ({{ order.payment_status|upper }})</div>
+        <div><strong>{{ t.status }}:</strong> {{ order.status }}</div>
+      </div>
+
+      <table class="table table-sm">
+        <thead><tr><th>{{ t.product }}</th><th class="text-center">{{ t.qty }}</th><th class="text-end">{{ t.amount }}</th></tr></thead>
+        <tbody>
+          {% for i in order['items'] %}
+          <tr>
+            <td class="small">{{ i.name }}</td>
+            <td class="text-center small">{{ i.qty }}</td>
+            <td class="text-end small">Rs {{ "%.0f"|format(i.price * i.qty) }}</td>
+          </tr>
+          {% endfor %}
+          <tr>
+            <td colspan="2" class="small text-muted">{{ t.delivery_charge }}</td>
+            <td class="text-end small">Rs {{ "%.0f"|format(order.delivery_charge) }}</td>
+          </tr>
+          <tr class="table-light">
+            <td colspan="2" class="fw-bold">{{ t.grand_total }}</td>
+            <td class="text-end fw-bolder text-success">Rs {{ "%.0f"|format(order.total) }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="text-center small text-muted mt-3">{{ t.thank_you_dokan }}</div>
+
+      <div class="d-flex gap-2 justify-content-center mt-4 no-print">
+        <button onclick="window.print()" class="btn btn-dokan"><i class="bi bi-printer me-1"></i> {{ t.print_bill }}</button>
+        <button onclick="window.close()" class="btn btn-outline-secondary">{{ t.close }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

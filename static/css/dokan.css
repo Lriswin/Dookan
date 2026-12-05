@@ -1,0 +1,350 @@
+/* DOKAN Design System - Emerald + Saffron Local Commerce UI */
+:root {
+  --dk-emerald: #0F766E;
+  --dk-emerald-dark: #065F46;
+  --dk-emerald-light: #CCFBF1;
+  --dk-saffron: #F59E0B;
+  --dk-saffron-soft: #FEF3C7;
+  --dk-bg: #F8FAF7;
+  --dk-surface: #FFFFFF;
+  --dk-ink: #0F172A;
+  --dk-muted: #64748B;
+  --dk-border: #E2E8F0;
+  --dk-danger: #DC2626;
+  --dk-danger-soft: #FEE2E2;
+  --dk-success: #16A34A;
+  --dk-success-soft: #DCFCE7;
+  --dk-radius: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--dk-bg);
+  color: var(--dk-ink);
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Brand & Header */
+.dk-navbar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--dk-border);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.dk-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--dk-ink);
+}
+
+.dk-brand-logo {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.dk-brand-title {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 1.25rem;
+  color: var(--dk-emerald-dark);
+  line-height: 1;
+}
+
+.dk-brand-sub {
+  font-size: 0.7rem;
+  color: var(--dk-muted);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+/* Cards & Surfaces */
+.dk-card {
+  background: var(--dk-surface);
+  border: 1px solid var(--dk-border);
+  border-radius: var(--dk-radius);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+}
+
+.dk-stat-card {
+  background: var(--dk-surface);
+  border: 1px solid var(--dk-border);
+  border-radius: var(--dk-radius);
+  padding: 1.15rem 1.25rem;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dk-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
+}
+
+.dk-stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dk-muted);
+  margin-bottom: 0.35rem;
+}
+
+.dk-stat-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+/* Role Switcher & Login Preview */
+.dk-login-hero {
+  background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 45%),
+              radial-gradient(circle at bottom left, rgba(15, 118, 110, 0.12), transparent 50%),
+              var(--dk-bg);
+}
+
+.dk-role-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: #F1F5F9;
+  padding: 5px;
+  border-radius: 14px;
+}
+
+.dk-role-tab {
+  border: none;
+  background: transparent;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--dk-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dk-role-tab.active {
+  background: var(--dk-emerald);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
+}
+
+.dk-preview-shell {
+  background: linear-gradient(145deg, #0F766E 0%, #064E3B 100%);
+  border-radius: 22px;
+  color: #FFFFFF;
+  padding: 1.5rem;
+  box-shadow: 0 20px 45px rgba(6, 78, 59, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+
+.dk-preview-glass {
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+.dk-preview-mock-card {
+  background: #FFFFFF;
+  color: var(--dk-ink);
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+}
+
+/* Buttons */
+.btn-dokan {
+  background: var(--dk-emerald);
+  border-color: var(--dk-emerald);
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: 12px;
+  padding: 0.65rem 1.2rem;
+}
+
+.btn-dokan:hover, .btn-dokan:focus {
+  background: var(--dk-emerald-dark);
+  border-color: var(--dk-emerald-dark);
+  color: #FFFFFF;
+}
+
+.btn-saffron {
+  background: var(--dk-saffron);
+  border-color: var(--dk-saffron);
+  color: #1E293B;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.btn-saffron:hover {
+  background: #D97706;
+  border-color: #D97706;
+  color: #FFFFFF;
+}
+
+/* Baki Colors */
+.baki-due {
+  color: var(--dk-danger) !important;
+}
+
+.baki-clear {
+  color: var(--dk-success) !important;
+}
+
+.badge-baki-due {
+  background: var(--dk-danger-soft);
+  color: var(--dk-danger);
+  font-weight: 700;
+}
+
+.badge-baki-clear {
+  background: var(--dk-success-soft);
+  color: var(--dk-success);
+  font-weight: 700;
+}
+
+/* Product Cards */
+.dk-product-card {
+  border: 1px solid var(--dk-border);
+  border-radius: var(--dk-radius);
+  background: #FFFFFF;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.dk-product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+
+.dk-product-img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+/* Navigation Pills for Seller Tabs */
+.dk-tab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dk-tab-pill {
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--dk-border);
+  color: var(--dk-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.15s ease;
+}
+
+.dk-tab-pill:hover {
+  border-color: var(--dk-emerald);
+  color: var(--dk-emerald);
+}
+
+.dk-tab-pill.active {
+  background: var(--dk-emerald);
+  border-color: var(--dk-emerald);
+  color: #FFFFFF;
+}
+
+/* Order Progress Tracker */
+.dk-step-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dk-step-chip {
+  flex: 1;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #94A3B8;
+}
+
+.dk-step-chip.done {
+  background: var(--dk-emerald-light);
+  color: var(--dk-emerald-dark);
+}
+
+/* Simple Bar Chart */
+.dk-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 140px;
+  padding-top: 12px;
+}
+
+.dk-chart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.dk-chart-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 105px;
+  width: 100%;
+  justify-content: center;
+}
+
+.dk-bar-sale {
+  width: 12px;
+  background: var(--dk-emerald);
+  border-radius: 5px 5px 0 0;
+  min-height: 4px;
+}
+
+.dk-bar-exp {
+  width: 10px;
+  background: var(--dk-saffron);
+  border-radius: 5px 5px 0 0;
+  min-height: 3px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF;
+  }
+}

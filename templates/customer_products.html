@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ t.available_products }} — {{ shop.shop_name }} | DOKAN{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bolder mb-0"><i class="bi bi-basket2-fill text-success me-1"></i> {{ shop.shop_name }} — {{ t.available_products }}</h1>
+    <div class="small text-muted">{{ t.instock_subtitle }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('customer_dashboard', shop_code=shop.shop_code) }}" class="btn btn-outline-secondary rounded-3">
+      <i class="bi bi-arrow-left me-1"></i> {{ t.my_hisab }} (Rs {{ "%.0f"|format(summary.remaining_baki) }})
+    </a>
+    <a href="{{ url_for('customer_cart', shop_code=shop.shop_code) }}" class="btn btn-saffron rounded-3">
+      <i class="bi bi-cart3 me-1"></i> {{ t.view_cart }} ({{ cart_count }})
+    </a>
+  </div>
+</div>
+
+<!-- Search & Category Filter -->
+<div class="dk-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('customer_products', shop_code=shop.shop_code) }}" class="row g-2 align-items-center">
+    <div class="col-md-6">
+      <div class="input-group">
+        <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="{{ t.search_ph }}">
+      </div>
+    </div>
+    <div class="col-md-4">
+      <select name="category" class="form-select">
+        {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if c == selected_category else '' }}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-dokan w-100">{{ t.filter }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Product Grid -->
+<div class="row g-3">
+  {% for p in products %}
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="dk-product-card p-3">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <img src="{{ url_for('static', filename='images/products/' + p.image) }}" alt="{{ p.name }}" class="dk-product-img">
+        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ p.stock }} {{ p.unit }} {{ t.left }}</span>
+      </div>
+      <div class="small text-muted">{{ p.category }}</div>
+      <h2 class="h6 fw-bold mb-1">{{ p.name }}</h2>
+      <div class="fs-5 fw-bolder text-success mb-3">Rs {{ "%.0f"|format(p.price) }} <span class="small text-muted fw-normal">/ {{ p.unit }}</span></div>
+
+      <form method="POST" action="{{ url_for('customer_cart_add') }}" class="mt-auto">
+        <input type="hidden" name="product_id" value="{{ p.product_id }}">
+        <div class="input-group input-group-sm mb-2">
+          <button type="button" class="btn btn-outline-secondary" onclick="stepQty('qty{{ p.product_id }}', -1, {{ p.stock }})">-</button>
+          <input type="number" name="qty" id="qty{{ p.product_id }}" class="form-control text-center fw-bold" value="1" min="1" max="{{ p.stock }}">
+          <button type="button" class="btn btn-outline-secondary" onclick="stepQty('qty{{ p.product_id }}', 1, {{ p.stock }})">+</button>
+        </div>
+        <button type="submit" class="btn btn-dokan btn-sm w-100">
+          <i class="bi bi-cart-plus me-1"></i> {{ t.add_to_cart }}
+        </button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="dk-card p-5 text-center text-muted">-</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function stepQty(id, delta, maxStock) {
+    const el = document.getElementById(id);
+    let val = parseInt(el.value || '1', 10) + delta;
+    if (val < 1) val = 1;
+    if (val > maxStock) val = maxStock;
+    el.value = val;
+  }
+</script>
+{% endblock %}

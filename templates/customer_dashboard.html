@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}{{ t.my_hisab }} — {{ customer.name }} | DOKAN{% endblock %}
+
+{% block content %}
+<!-- Top Greeting + Always-Visible Green PAYMENT NOW Button -->
+<div class="dk-card p-4 mb-4" style="background: linear-gradient(120deg, #ECFDF5 0%, #FFFFFF 65%, #FEF3C7 100%);">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="badge rounded-pill text-bg-light border text-success fw-bold mb-1">
+        <i class="bi bi-shop me-1"></i> {{ shop.shop_name }} · {{ shop.phone }}
+      </span>
+      <h1 class="h3 fw-bolder mb-1">{{ t.namaste }}, {{ customer.name }}!</h1>
+      <div class="small text-muted">
+        <i class="bi bi-phone me-1"></i> {{ customer.mobile }}
+        {% if customer.address %} · <i class="bi bi-geo-alt me-1"></i> {{ customer.address }}{% endif %}
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('customer_products', shop_code=shop.shop_code) }}" class="btn btn-saffron py-2 px-3">
+        <i class="bi bi-bag-plus-fill me-1"></i> {{ t.available_products }}
+      </a>
+      <button type="button" class="btn btn-success btn-lg fw-bolder px-4 shadow-sm rounded-4" data-bs-toggle="modal" data-bs-target="#paymentNowModal">
+        <i class="bi bi-qr-code me-1"></i> {{ t.payment_now }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 4 Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label">{{ t.total_udharo_taken }}</div>
+      <div class="dk-stat-value text-dark">Rs {{ "%.0f"|format(summary.total_taken) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label">{{ t.total_paid }}</div>
+      <div class="dk-stat-value text-success">Rs {{ "%.0f"|format(summary.total_paid) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card {{ 'border-danger bg-danger-subtle' if summary.remaining_baki > 0 else 'border-success bg-success-subtle' }}">
+      <div class="dk-stat-label">{{ t.remaining_baki }}</div>
+      <div class="dk-stat-value {{ 'baki-due' if summary.remaining_baki > 0 else 'baki-clear' }}">
+        Rs {{ "%.0f"|format(summary.remaining_baki) }}
+      </div>
+      {% if summary.pending_payment_amt > 0 %}
+        <div class="small text-warning fw-bold mt-1">{{ t.pending_approval_lbl }}: Rs {{ "%.0f"|format(summary.pending_payment_amt) }}</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label">{{ t.total_orders }}</div>
+      <div class="dk-stat-value text-primary">{{ summary.total_orders }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- My Udharo History -->
+  <div class="col-lg-7">
+    <div class="dk-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark-fill text-success me-1"></i> {{ t.my_udharo_history }}</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-light">
+            <tr><th>{{ t.date }}</th><th>{{ t.product_desc }}</th><th>{{ t.total_rs }}</th><th>{{ t.paid }}</th><th>{{ t.remaining_baki }}</th><th>{{ t.status }}</th></tr>
+          </thead>
+          <tbody>
+            {% for u in udharos %}
+            <tr>
+              <td class="small">{{ u.txn_date }}<div class="text-muted" style="font-size:0.7rem;">{{ t.due_date }}: {{ u.due_date }}</div></td>
+              <td class="small fw-semibold">{{ u.description }}</td>
+              <td class="small">Rs {{ "%.0f"|format(u.total) }}</td>
+              <td class="small text-success">Rs {{ "%.0f"|format(u.paid) }}</td>
+              <td class="small fw-bold {{ 'text-danger' if u.remaining > 0 else 'text-success' }}">Rs {{ "%.0f"|format(u.remaining) }}</td>
+              <td>
+                <span class="badge {{ 'text-bg-success' if u.status == 'paid' else ('text-bg-warning' if u.status == 'partial' else 'text-bg-danger') }}">
+                  {{ u.status|upper }}
+                </span>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted small">-</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- My Payment Requests -->
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-wallet-fill text-primary me-1"></i> {{ t.my_digital_payments }}</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-light">
+            <tr><th>{{ t.date }}</th><th>{{ t.method_txn }}</th><th>{{ t.amount }}</th><th>{{ t.status }}</th></tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="small text-muted">{{ p.created_at }}</td>
+              <td class="small"><strong>{{ p.method }}</strong> · <code>{{ p.reference }}</code></td>
+              <td class="small fw-bold">Rs {{ "%.0f"|format(p.amount) }}</td>
+              <td>
+                {% if p.status == 'approved' %}
+                  <span class="badge text-bg-success">{{ t.approved }}</span>
+                {% elif p.status == 'pending' %}
+                  <span class="badge text-bg-warning">{{ t.pending_seller_check }}</span>
+                {% else %}
+                  <span class="badge text-bg-danger">{{ t.payment_not_verified }}</span>
+                  {% if p.reject_reason %}<div class="small text-danger">{{ p.reject_reason }}</div>{% endif %}
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted small">-</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Orders & Live Delivery Tracker -->
+  <div class="col-lg-5">
+    <div class="dk-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-truck text-warning me-1"></i> {{ t.my_orders }} ({{ orders|length }})</h2>
+        <a href="{{ url_for('customer_products', shop_code=shop.shop_code) }}" class="btn btn-sm btn-dokan">{{ t.new_order }}</a>
+      </div>
+
+      {% for o in orders %}
+      <div class="border rounded-4 p-3 mb-3 bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="badge text-bg-dark">{{ o.order_id }}</span>
+          <span class="badge {{ 'text-bg-warning' if o.status == 'Pending' else ('text-bg-danger' if o.status == 'Rejected' else ('text-bg-success' if o.status in ('Delivered', 'Picked Up') else 'text-bg-primary')) }}">
+            {{ o.status }}
+          </span>
+        </div>
+        <div class="small text-muted mb-2">{{ o.created_at }} · {{ o.delivery_type }} · {{ o.payment_type }}</div>
+        <div class="small mb-2">
+          {% for i in o['items'] %}
+            <div>• {{ i.name }} × {{ i.qty }} — Rs {{ "%.0f"|format(i.price * i.qty) }}</div>
+          {% endfor %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center border-top pt-2">
+          <strong class="text-success">{{ t.total_rs }} {{ "%.0f"|format(o.total) }}</strong>
+          <a href="{{ url_for('order_receipt', order_id=o.order_id) }}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-3">
+            <i class="bi bi-printer"></i> {{ t.print_bill }}
+          </a>
+        </div>
+
+        {% if o.status != 'Rejected' %}
+        <div class="dk-step-bar">
+          <div class="dk-step-chip done">Pending</div>
+          <div class="dk-step-chip {{ 'done' if o.status in ('Confirmed', 'Out for Delivery', 'Delivered', 'Picked Up') else '' }}">Confirmed</div>
+          <div class="dk-step-chip {{ 'done' if o.status in ('Out for Delivery', 'Delivered', 'Picked Up') else '' }}">{{ 'On Way' if o.delivery_type == 'Home Delivery' else 'Ready' }}</div>
+          <div class="dk-step-chip {{ 'done' if o.status in ('Delivered', 'Picked Up') else '' }}">{{ 'Delivered' if o.delivery_type == 'Home Delivery' else 'Picked Up' }}</div>
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="text-center text-muted small py-4">{{ t.cart_empty_sub }} {{ shop.shop_name }}</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- PAYMENT NOW Modal -->
+<div class="modal fade" id="paymentNowModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold text-success"><i class="bi bi-qr-code-scan me-2"></i>{{ t.pay_udharo_modal_title }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('customer_submit_payment') }}">
+        <div class="modal-body">
+          <div class="text-center bg-light rounded-4 p-3 mb-3 border">
+            <img src="{{ url_for('static', filename='images/wallet-qr.svg') }}" alt="Shop QR" width="120" height="120" class="mb-2">
+            <div class="small fw-bold">{{ shop.shop_name }}</div>
+            <div class="small text-muted">eSewa: <code>{{ shop.esewa_id }}</code> · Khalti: <code>{{ shop.khalti_id }}</code></div>
+            <div class="badge bg-warning-subtle text-dark mt-1">Simulated Demo QR · {{ t.feat_qr_approval }}</div>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">{{ t.amount_to_pay }}</label>
+              <input type="number" step="0.01" name="amount" class="form-control" value="{{ "%.0f"|format(summary.remaining_baki if summary.remaining_baki > 0 else 500) }}" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">{{ t.payment_method }}</label>
+              <select name="method" class="form-select">
+                <option value="eSewa">eSewa</option>
+                <option value="Khalti">Khalti</option>
+                <option value="Bank QR">Fonepay / Bank QR</option>
+                <option value="Cash">Cash at Shop</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">{{ t.txn_id_ref }}</label>
+              <input type="text" name="reference" class="form-control" placeholder="ESW-994120" value="ESW-994120" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">{{ t.note_opt }}</label>
+              <input type="text" name="note" class="form-control" placeholder="Paid Rs 500 baki">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">{{ t.close }}</button>
+          <button type="submit" class="btn btn-success fw-bold px-4 rounded-3">{{ t.submit_payment_btn }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

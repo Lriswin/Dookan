@@ -1,0 +1,876 @@
+{% extends "base.html" %}
+{% block title %}DOKAN Seller — {{ shop.shop_name }}{% endblock %}
+
+{% block content %}
+<!-- Seller Header & Navigation Pills -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h4 fw-bolder mb-0">
+      <i class="bi bi-shop text-success me-1"></i> {{ shop.shop_name }}
+      <span class="badge bg-light text-dark border ms-1 small">Code: {{ shop.shop_code }}</span>
+    </h1>
+    <div class="small text-muted">
+      {{ t.owner }}: <strong>{{ shop.owner_name }}</strong> · {{ shop.address }} · {{ t.customer_link }}: <code>/shop/{{ shop.shop_code }}/</code>
+    </div>
+  </div>
+  <div class="dk-card px-3 py-2 d-flex align-items-center gap-3">
+    <div>
+      <div class="small text-muted fw-semibold">{{ t.total_market_baki }}</div>
+      <div class="fw-bolder fs-5 {{ 'baki-due' if summary.total_market_baki > 0 else 'baki-clear' }}">
+        Rs {{ "%.0f"|format(summary.total_market_baki) }}
+      </div>
+    </div>
+    <a href="{{ url_for('seller_dashboard', tab='udharo') }}" class="btn btn-sm btn-outline-danger rounded-3">{{ t.manage_udharo }}</a>
+  </div>
+</div>
+
+<!-- Tab Navigation -->
+<div class="dk-tab-nav mb-4">
+  <a href="{{ url_for('seller_dashboard', tab='overview') }}" class="dk-tab-pill {{ 'active' if active_tab == 'overview' else '' }}">
+    <i class="bi bi-grid-1x2-fill"></i> {{ t.tab_overview }}
+  </a>
+  <a href="{{ url_for('seller_dashboard', tab='khata') }}" class="dk-tab-pill {{ 'active' if active_tab == 'khata' else '' }}">
+    <i class="bi bi-journal-text"></i> {{ t.tab_khata }}
+  </a>
+  <a href="{{ url_for('seller_dashboard', tab='udharo') }}" class="dk-tab-pill {{ 'active' if active_tab == 'udharo' else '' }}">
+    <i class="bi bi-people-fill"></i> {{ t.tab_udharo }}
+    {% if badges.requests > 0 %}<span class="badge rounded-pill text-bg-warning">{{ badges.requests }}</span>{% endif %}
+  </a>
+  <a href="{{ url_for('seller_dashboard', tab='stock') }}" class="dk-tab-pill {{ 'active' if active_tab == 'stock' else '' }}">
+    <i class="bi bi-box-seam-fill"></i> {{ t.tab_stock }}
+    {% if badges.low_stock > 0 %}<span class="badge rounded-pill text-bg-danger">{{ badges.low_stock }}</span>{% endif %}
+  </a>
+  <a href="{{ url_for('seller_dashboard', tab='orders') }}" class="dk-tab-pill {{ 'active' if active_tab == 'orders' else '' }}">
+    <i class="bi bi-bag-check-fill"></i> {{ t.tab_orders }}
+    {% if badges.orders > 0 %}<span class="badge rounded-pill text-bg-warning">{{ badges.orders }}</span>{% endif %}
+  </a>
+  <a href="{{ url_for('seller_dashboard', tab='payments') }}" class="dk-tab-pill {{ 'active' if active_tab == 'payments' else '' }}">
+    <i class="bi bi-qr-code-scan"></i> {{ t.tab_payments }}
+    {% if badges.payments > 0 %}<span class="badge rounded-pill text-bg-danger">{{ badges.payments }}</span>{% endif %}
+  </a>
+</div>
+
+<!-- Top Summary Cards -->
+{% if active_tab in ('overview', 'khata') %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label"><i class="bi bi-cash-stack text-success me-1"></i> {{ t.today_sales }}</div>
+      <div class="dk-stat-value text-success">Rs {{ "%.0f"|format(summary.today_sales) }}</div>
+      <div class="small text-muted mt-1">{{ t.sales_sub }} ({{ selected_date }})</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label"><i class="bi bi-receipt text-warning me-1"></i> {{ t.today_expenses }}</div>
+      <div class="dk-stat-value text-warning">Rs {{ "%.0f"|format(summary.today_expenses) }}</div>
+      <div class="small text-muted mt-1">{{ t.expenses_sub }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label"><i class="bi bi-graph-up-arrow text-primary me-1"></i> {{ t.today_profit }}</div>
+      <div class="dk-stat-value {{ 'text-primary' if summary.today_profit >= 0 else 'text-danger' }}">Rs {{ "%.0f"|format(summary.today_profit) }}</div>
+      <div class="small text-muted mt-1">{{ t.profit_sub }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="dk-stat-card">
+      <div class="dk-stat-label"><i class="bi bi-credit-card-2-back text-danger me-1"></i> {{ t.udharo_given }}</div>
+      <div class="dk-stat-value text-danger">Rs {{ "%.0f"|format(summary.udharo_given) }}</div>
+      <div class="small text-muted mt-1">{{ t.udharo_sub }} {{ selected_date }}</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ==================== TAB: OVERVIEW ==================== -->
+{% if active_tab == 'overview' %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="dk-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-bar-chart-fill text-success me-1"></i> {{ t.chart_title }}</h2>
+        <div class="small d-flex gap-3">
+          <span><span class="badge bg-success">&nbsp;</span> {{ t.sales }}</span>
+          <span><span class="badge bg-warning">&nbsp;</span> {{ t.expenses }}</span>
+        </div>
+      </div>
+      <div class="dk-chart-bars">
+        {% for d in chart_days %}
+        <div class="dk-chart-col" title="{{ d.label }}: Sales Rs {{ d.sales|int }} | Expense Rs {{ d.expenses|int }}">
+          <div class="dk-chart-pair">
+            <div class="dk-bar-sale" style="height: {{ ((d.sales / max_chart_val) * 95)|round|int }}px;"></div>
+            <div class="dk-bar-exp" style="height: {{ ((d.expenses / max_chart_val) * 95)|round|int }}px;"></div>
+          </div>
+          <div class="small text-muted mt-1" style="font-size: 0.72rem;">{{ d.label }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-lightning-fill text-warning me-1"></i> {{ t.needs_action }}</h2>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <div class="p-3 rounded-4 border bg-light d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-muted fw-semibold">{{ t.pending_orders }}</div>
+              <div class="h4 fw-bolder mb-0">{{ badges.orders }}</div>
+            </div>
+            <a href="{{ url_for('seller_dashboard', tab='orders') }}" class="btn btn-sm btn-dokan">{{ t.review }}</a>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="p-3 rounded-4 border bg-light d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-muted fw-semibold">{{ t.pending_payments }}</div>
+              <div class="h4 fw-bolder mb-0">{{ badges.payments }}</div>
+            </div>
+            <a href="{{ url_for('seller_dashboard', tab='payments') }}" class="btn btn-sm btn-dokan">{{ t.verify }}</a>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="p-3 rounded-4 border bg-danger-subtle d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-danger fw-semibold">{{ t.low_stock_saman }}</div>
+              <div class="h4 fw-bolder text-danger mb-0">{{ badges.low_stock }}</div>
+            </div>
+            <a href="{{ url_for('seller_dashboard', tab='stock') }}" class="btn btn-sm btn-danger rounded-3">{{ t.restock }}</a>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="p-3 rounded-4 border bg-warning-subtle d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-dark fw-semibold">{{ t.register_requests }}</div>
+              <div class="h4 fw-bolder mb-0">{{ badges.requests }}</div>
+            </div>
+            <a href="{{ url_for('seller_dashboard', tab='udharo') }}" class="btn btn-sm btn-saffron">{{ t.check }}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="dk-card p-4 mb-4 border-danger-subtle">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> {{ t.low_stock_title }}</h2>
+        <a href="{{ url_for('seller_dashboard', tab='stock') }}" class="small text-decoration-none fw-bold">{{ t.all_stock_link }}</a>
+      </div>
+      {% if low_stock_items %}
+        <div class="list-group list-group-flush">
+          {% for item in low_stock_items[:5] %}
+          <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+              <img src="{{ url_for('static', filename='images/products/' + item.image) }}" width="34" height="34" alt="">
+              <div>
+                <div class="fw-semibold small">{{ item.name }}</div>
+                <div class="small text-danger fw-bold">{{ item.stock }} {{ item.unit }} {{ t.left }} (Min: {{ item.min_stock }})</div>
+              </div>
+            </div>
+            <form method="POST" action="{{ url_for('seller_restock_product', product_id=item.product_id) }}">
+              <input type="hidden" name="add_qty" value="10">
+              <button class="btn btn-sm btn-outline-success rounded-3">+10</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-success small"><i class="bi bi-check-circle-fill me-1"></i> {{ t.all_stocked_ok }}</div>
+      {% endif %}
+    </div>
+
+    <div class="dk-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-wallet2 text-success me-1"></i> {{ t.cust_baki_summary }}</h2>
+        <a href="{{ url_for('seller_dashboard', tab='udharo') }}" class="small text-decoration-none fw-bold">{{ t.full_list_link }}</a>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for c in customers[:5] %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold small">{{ c.name }}</div>
+            <div class="small text-muted">{{ c.mobile }}</div>
+          </div>
+          <span class="badge rounded-pill px-3 py-2 {{ 'badge-baki-due' if c.remaining_baki > 0 else 'badge-baki-clear' }}">
+            Rs {{ "%.0f"|format(c.remaining_baki) }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ==================== TAB: KHATA ==================== -->
+{% if active_tab == 'khata' %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="dk-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-circle-fill text-success me-1"></i> {{ t.record_cash_sale }}</h2>
+      <form method="POST" action="{{ url_for('seller_add_cash_sale') }}" class="row g-2">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">{{ t.pick_product_opt }}</label>
+          <select name="product_id" class="form-select form-select-sm">
+            <option value="">{{ t.custom_counter_opt }}</option>
+            {% for p in products if p.stock > 0 %}
+              <option value="{{ p.product_id }}">{{ p.name }} (Rs {{ "%.0f"|format(p.price) }}, {{ t.stock }}: {{ p.stock }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold">{{ t.qty }}</label>
+          <input type="number" name="qty" class="form-control form-control-sm" value="1" min="1">
+        </div>
+        <div class="col-8">
+          <label class="form-label small fw-semibold">{{ t.amount_rs }} <span class="text-muted fw-normal">{{ t.blank_auto }}</span></label>
+          <input type="number" step="0.01" name="amount" class="form-control form-control-sm" placeholder="450">
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">{{ t.description }}</label>
+          <input type="text" name="description" class="form-control form-control-sm" placeholder="Counter groceries">
+        </div>
+        <div class="col-12">
+          <input type="date" name="sale_date" class="form-control form-control-sm" value="{{ selected_date }}">
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-dokan btn-sm w-100">{{ t.save_cash_sale }}</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-dash-circle-fill text-warning me-1"></i> {{ t.record_expense }}</h2>
+      <form method="POST" action="{{ url_for('seller_add_expense') }}" class="row g-2">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">{{ t.expense_title }}</label>
+          <input type="text" name="title" class="form-control form-control-sm" placeholder="Tempo Bhada / Tea" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.category }}</label>
+          <select name="category" class="form-select form-select-sm">
+            <option>Operations</option>
+            <option>Transport / Delivery</option>
+            <option>Electricity / Rent</option>
+            <option>Tea &amp; Snacks</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.amount_rs }}</label>
+          <input type="number" step="0.01" name="amount" class="form-control form-control-sm" placeholder="300" required>
+        </div>
+        <div class="col-12">
+          <input type="date" name="expense_date" class="form-control form-control-sm" value="{{ selected_date }}">
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-saffron btn-sm w-100">{{ t.save_expense }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="dk-card p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold mb-0">{{ t.daily_khata_filter }}</h2>
+        <form method="GET" action="{{ url_for('seller_dashboard') }}" class="d-flex gap-2">
+          <input type="hidden" name="tab" value="khata">
+          <input type="date" name="date" value="{{ selected_date }}" class="form-control form-control-sm">
+          <button type="submit" class="btn btn-sm btn-outline-success">{{ t.view_date }}</button>
+        </form>
+      </div>
+      <h3 class="small fw-bold text-uppercase text-muted">{{ t.recent_cash_sales }}</h3>
+      <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>{{ t.date }}</th><th>{{ t.description }}</th><th class="text-end">{{ t.amount }}</th></tr></thead>
+          <tbody>
+            {% for s in cash_sales[:10] %}
+            <tr>
+              <td class="small text-muted">{{ s.sale_date }}</td>
+              <td class="small fw-semibold">{{ s.description }}</td>
+              <td class="text-end fw-bold text-success">Rs {{ "%.0f"|format(s.amount) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted small text-center">-</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="small fw-bold text-uppercase text-muted">{{ t.recent_expenses }}</h3>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>{{ t.date }}</th><th>{{ t.expense_title }}</th><th>{{ t.category }}</th><th class="text-end">{{ t.amount }}</th></tr></thead>
+          <tbody>
+            {% for e in expenses[:10] %}
+            <tr>
+              <td class="small text-muted">{{ e.expense_date }}</td>
+              <td class="small fw-semibold">{{ e.title }}</td>
+              <td><span class="badge bg-light text-dark border">{{ e.category }}</span></td>
+              <td class="text-end fw-bold text-warning">Rs {{ "%.0f"|format(e.amount) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted small text-center">-</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ==================== TAB: UDHARO DETAIL & CUSTOMERS ==================== -->
+{% if active_tab == 'udharo' %}
+
+{% if badges.requests > 0 %}
+<div class="dk-card p-3 mb-4 border-warning bg-warning-subtle">
+  <h2 class="h6 fw-bold mb-2"><i class="bi bi-person-plus-fill me-1"></i> {{ t.pending_reg_reqs }} ({{ badges.requests }})</h2>
+  <div class="row g-2">
+    {% for r in reg_requests if r.status == 'pending' %}
+    <div class="col-md-6">
+      <div class="bg-white rounded-3 p-3 border d-flex justify-content-between align-items-center gap-2">
+        <div>
+          <div class="fw-bold">{{ r.name }} · <span class="text-primary">{{ r.mobile }}</span></div>
+          <div class="small text-muted">{{ r.address or '-' }} · {{ r.note or '' }}</div>
+        </div>
+        <div class="d-flex gap-1">
+          <form method="POST" action="{{ url_for('seller_handle_reg_request', request_id=r.request_id, action='approve') }}">
+            <button class="btn btn-sm btn-success">{{ t.approve }}</button>
+          </form>
+          <form method="POST" action="{{ url_for('seller_handle_reg_request', request_id=r.request_id, action='reject') }}">
+            <button class="btn btn-sm btn-outline-danger">{{ t.reject }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="dk-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-plus text-danger me-1"></i> {{ t.add_new_udharo }}</h2>
+      <form method="POST" action="{{ url_for('seller_add_udharo') }}" class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ t.customer }}</label>
+          <select name="customer_id" class="form-select form-select-sm" required>
+            {% for c in customers %}
+              <option value="{{ c.customer_id }}">{{ c.name }} ({{ c.mobile }}) — Rs {{ "%.0f"|format(c.remaining_baki) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ t.due_date }}</label>
+          <input type="date" name="due_date" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">{{ t.pick_product_opt }}</label>
+          <select name="product_id" class="form-select form-select-sm">
+            <option value="">{{ t.custom_counter_opt }}</option>
+            {% for p in products if p.stock > 0 %}
+              <option value="{{ p.product_id }}">{{ p.name }} (Rs {{ "%.0f"|format(p.price) }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ t.qty }}</label>
+          <input type="number" name="qty" class="form-control form-control-sm" value="1" min="1">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">{{ t.product_desc }}</label>
+          <input type="text" name="description" class="form-control form-control-sm" placeholder="2kg Rice + 1L Oil">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ t.total_rs }}</label>
+          <input type="number" step="0.01" name="total" class="form-control form-control-sm" placeholder="500">
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-dokan btn-sm w-100">{{ t.add_udharo_btn }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="dk-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-person-plus text-success me-1"></i> {{ t.register_new_cust }}</h2>
+      <form method="POST" action="{{ url_for('seller_add_customer') }}" class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ t.cust_name }}</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Hari Maya" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ t.mobile_number }}</label>
+          <input type="text" name="mobile" class="form-control form-control-sm" placeholder="98XXXXXXXX" required>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">{{ t.address_tole }}</label>
+          <input type="text" name="address" class="form-control form-control-sm" placeholder="Landmark / Galli">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ t.credit_limit }}</label>
+          <input type="number" name="credit_limit" class="form-control form-control-sm" value="5000">
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-outline-success btn-sm w-100 fw-bold">{{ t.register_cust_btn }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Customer-wise Baki Table -->
+<div class="dk-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">{{ t.cust_ledger_title }}</h2>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>{{ t.customer }}</th>
+          <th>{{ t.total_udharo }}</th>
+          <th>{{ t.paid }}</th>
+          <th>{{ t.remaining_baki }}</th>
+          <th>{{ t.due_date }}</th>
+          <th class="text-end">{{ t.actions }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customers %}
+        <tr>
+          <td>
+            <div class="fw-bold">{{ c.name }}</div>
+            <div class="small text-muted">{{ c.mobile }} · {{ c.address or 'Local' }}</div>
+          </td>
+          <td>Rs {{ "%.0f"|format(c.total_taken) }}</td>
+          <td class="text-success fw-semibold">Rs {{ "%.0f"|format(c.total_paid) }}</td>
+          <td>
+            <span class="badge rounded-pill px-3 py-2 {{ 'badge-baki-due' if c.remaining_baki > 0 else 'badge-baki-clear' }}">
+              Rs {{ "%.0f"|format(c.remaining_baki) }}
+            </span>
+          </td>
+          <td class="small">
+            {% if c.next_due_date %}
+              <span class="{{ 'text-danger fw-bold' if c.next_due_date < today_iso else 'text-muted' }}">
+                {{ c.next_due_date }} {% if c.next_due_date < today_iso %}({{ t.overdue }}){% endif %}
+              </span>
+            {% else %}
+              <span class="text-success">{{ t.all_clear }}</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+              {% if c.remaining_baki > 0 %}
+              <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#payModal{{ c.customer_id }}">
+                {{ t.record_pay }}
+              </button>
+              <form method="POST" action="{{ url_for('seller_record_udharo_payment') }}" class="d-inline">
+                <input type="hidden" name="customer_id" value="{{ c.customer_id }}">
+                <input type="hidden" name="mark_cleared" value="1">
+                <button type="submit" class="btn btn-sm btn-outline-success">{{ t.mark_cleared }}</button>
+              </form>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyReminder('{{ c.name }}', '{{ "%.0f"|format(c.remaining_baki) }}', '{{ shop.shop_name }}', '{{ shop.esewa_id }}')">
+                <i class="bi bi-chat-dots"></i> {{ t.remind }}
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+
+        <div class="modal fade" id="payModal{{ c.customer_id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content rounded-4">
+              <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold">{{ t.record_pay }} — {{ c.name }}</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <form method="POST" action="{{ url_for('seller_record_udharo_payment') }}">
+                <input type="hidden" name="customer_id" value="{{ c.customer_id }}">
+                <div class="modal-body">
+                  <div class="small text-muted mb-2">{{ t.remaining_baki }}: <strong class="text-danger">Rs {{ "%.0f"|format(c.remaining_baki) }}</strong></div>
+                  <label class="form-label small fw-semibold">{{ t.amount_rs }}</label>
+                  <input type="number" step="0.01" name="amount" class="form-control mb-2" value="{{ "%.0f"|format(c.remaining_baki) }}" required>
+                  <label class="form-label small fw-semibold">{{ t.payment_method }}</label>
+                  <select name="method" class="form-select">
+                    <option value="Cash">Cash at Shop</option>
+                    <option value="eSewa">eSewa</option>
+                    <option value="Khalti">Khalti</option>
+                    <option value="Bank QR">Bank QR</option>
+                  </select>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                  <button type="submit" class="btn btn-dokan btn-sm w-100">{{ t.save_changes }}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Full Udharo Transaction History -->
+<div class="dk-card p-4">
+  <h2 class="h6 fw-bold mb-3">{{ t.all_udharo_history }}</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead class="table-light">
+        <tr><th>{{ t.date }}</th><th>{{ t.customer }}</th><th>{{ t.product_desc }}</th><th>{{ t.total_rs }}</th><th>{{ t.paid }}</th><th>{{ t.remaining_baki }}</th><th>{{ t.due_date }}</th><th>{{ t.status }}</th></tr>
+      </thead>
+      <tbody>
+        {% for u in udharo_history %}
+        <tr>
+          <td class="small">{{ u.txn_date }}</td>
+          <td class="small fw-bold">{{ u.customer_name }}</td>
+          <td class="small">{{ u.description }}</td>
+          <td class="small">Rs {{ "%.0f"|format(u.total) }}</td>
+          <td class="small text-success">Rs {{ "%.0f"|format(u.paid) }}</td>
+          <td class="small fw-bold {{ 'text-danger' if u.remaining > 0 else 'text-success' }}">Rs {{ "%.0f"|format(u.remaining) }}</td>
+          <td class="small">{{ u.due_date }}</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if u.status == 'paid' else ('text-bg-warning' if u.status == 'partial' else 'text-bg-danger') }}">
+              {{ u.status|upper }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- ==================== TAB: STOCK & PRODUCTS ==================== -->
+{% if active_tab == 'stock' %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-square-fill text-success me-1"></i> {{ t.add_new_product }}</h2>
+      <form method="POST" action="{{ url_for('seller_add_product') }}" class="row g-2">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">{{ t.product_name }}</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Basmati Rice (5kg)" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.category }}</label>
+          <select name="category" class="form-select form-select-sm">
+            <option>Grains &amp; Rice</option>
+            <option>Oil &amp; Ghee</option>
+            <option>Pulses &amp; Dal</option>
+            <option>Instant &amp; Snacks</option>
+            <option>Beverages</option>
+            <option>Dairy</option>
+            <option>Spices</option>
+            <option>Household</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.unit }}</label>
+          <input type="text" name="unit" class="form-control form-control-sm" value="pcs" placeholder="kg / ltr / pkt">
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.selling_price }}</label>
+          <input type="number" step="0.01" name="price" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.cost_price }}</label>
+          <input type="number" step="0.01" name="cost_price" class="form-control form-control-sm">
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.initial_stock }}</label>
+          <input type="number" name="stock" class="form-control form-control-sm" value="15" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">{{ t.min_stock_alert }}</label>
+          <input type="number" name="min_stock" class="form-control form-control-sm" value="5" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">{{ t.product_icon }}</label>
+          <select name="image" class="form-select form-select-sm">
+            <option value="rice.svg">Rice / Grains</option>
+            <option value="oil.svg">Cooking Oil</option>
+            <option value="dal.svg">Dal / Pulses</option>
+            <option value="noodles.svg">Noodles / Snacks</option>
+            <option value="tea.svg">Tea / Beverages</option>
+            <option value="dairy.svg">Milk / Dairy</option>
+            <option value="eggs.svg">Eggs</option>
+            <option value="spices.svg">Spices / Masala</option>
+            <option value="soap.svg">Soap / Household</option>
+            <option value="grocery.svg">General Grocery</option>
+          </select>
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-dokan btn-sm w-100">{{ t.add_product_btn }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="dk-card p-4">
+      <h2 class="h6 fw-bold mb-3">{{ t.shop_inventory }} ({{ products|length }} {{ t.products_count }})</h2>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr><th>{{ t.product }}</th><th>{{ t.price }}</th><th>{{ t.stock }}</th><th>{{ t.customer_visible }}</th><th class="text-end">{{ t.actions }}</th></tr>
+          </thead>
+          <tbody>
+            {% for p in products %}
+            <tr class="{{ 'table-danger' if p.stock <= p.min_stock else '' }}">
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <img src="{{ url_for('static', filename='images/products/' + p.image) }}" width="38" height="38" alt="">
+                  <div>
+                    <div class="fw-bold small">{{ p.name }}</div>
+                    <div class="small text-muted">{{ p.category }} · {{ t.cost_price }}: Rs {{ "%.0f"|format(p.cost_price) }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="fw-bold small">Rs {{ "%.0f"|format(p.price) }} / {{ p.unit }}</td>
+              <td>
+                <span class="badge {{ 'text-bg-danger' if p.stock <= p.min_stock else 'text-bg-success' }}">
+                  {{ p.stock }} {{ p.unit }}
+                </span>
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('seller_toggle_product', product_id=p.product_id) }}">
+                  <button type="submit" class="btn btn-sm {{ 'btn-success' if p.is_available else 'btn-outline-secondary' }}">
+                    {{ 'ON' if p.is_available else 'OFF' }}
+                  </button>
+                </form>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <form method="POST" action="{{ url_for('seller_restock_product', product_id=p.product_id) }}">
+                    <input type="hidden" name="add_qty" value="10">
+                    <button class="btn btn-sm btn-outline-success">+10</button>
+                  </form>
+                  <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editProd{{ p.product_id }}">{{ t.edit }}</button>
+                  <form method="POST" action="{{ url_for('seller_delete_product', product_id=p.product_id) }}" onsubmit="return confirm('Delete {{ p.name }}?')">
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+
+            <div class="modal fade" id="editProd{{ p.product_id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4">
+                  <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">{{ t.edit }} — {{ p.name }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                  </div>
+                  <form method="POST" action="{{ url_for('seller_edit_product', product_id=p.product_id) }}">
+                    <div class="modal-body row g-2">
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ t.product_name }}</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ p.name }}" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.category }}</label>
+                        <input type="text" name="category" class="form-control form-control-sm" value="{{ p.category }}" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.unit }}</label>
+                        <input type="text" name="unit" class="form-control form-control-sm" value="{{ p.unit }}" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.selling_price }}</label>
+                        <input type="number" step="0.01" name="price" class="form-control form-control-sm" value="{{ p.price }}" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.cost_price }}</label>
+                        <input type="number" step="0.01" name="cost_price" class="form-control form-control-sm" value="{{ p.cost_price }}">
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.stock }}</label>
+                        <input type="number" name="stock" class="form-control form-control-sm" value="{{ p.stock }}" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label small fw-semibold">{{ t.min_stock_alert }}</label>
+                        <input type="number" name="min_stock" class="form-control form-control-sm" value="{{ p.min_stock }}" required>
+                      </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                      <button type="submit" class="btn btn-dokan btn-sm">{{ t.save_changes }}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ==================== TAB: ORDERS ==================== -->
+{% if active_tab == 'orders' %}
+<div class="row g-3">
+  {% for o in orders %}
+  <div class="col-lg-6">
+    <div class="dk-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <span class="badge text-bg-dark me-1">{{ o.order_id }}</span>
+          <span class="fw-bold">{{ o.customer_name }}</span> · <span class="small text-muted">{{ o.phone }}</span>
+          <div class="small text-muted">{{ o.created_at }}</div>
+        </div>
+        <span class="badge rounded-pill px-3 py-2 {{ 'text-bg-warning' if o.status == 'Pending' else ('text-bg-danger' if o.status == 'Rejected' else ('text-bg-success' if o.status in ('Delivered', 'Picked Up') else 'text-bg-primary')) }}">
+          {{ o.status }}
+        </span>
+      </div>
+
+      <div class="bg-light rounded-3 p-2 mb-2 small">
+        {% for item in o['items'] %}
+          <div class="d-flex justify-content-between">
+            <span>{{ item.name }} × {{ item.qty }}</span>
+            <span class="fw-semibold">Rs {{ "%.0f"|format(item.price * item.qty) }}</span>
+          </div>
+        {% endfor %}
+        <div class="border-top mt-1 pt-1 d-flex justify-content-between fw-bold">
+          <span>{{ o.delivery_type }} (Rs {{ "%.0f"|format(o.delivery_charge) }})</span>
+          <span class="text-success">{{ t.total_rs }} {{ "%.0f"|format(o.total) }}</span>
+        </div>
+      </div>
+
+      <div class="small mb-3">
+        <div><strong>{{ t.address_tole }}:</strong> {{ o.address }}</div>
+        {% if o.note %}<div><strong>Note:</strong> <span class="text-primary">"{{ o.note }}"</span></div>{% endif %}
+        <div><strong>Payment:</strong> <span class="badge bg-info-subtle text-dark border">{{ o.payment_type }}</span> · <code>{{ o.payment_status }}</code></div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        {% if o.status == 'Pending' %}
+          <form method="POST" action="{{ url_for('seller_update_order_status', order_id=o.order_id) }}">
+            <input type="hidden" name="status" value="Confirmed">
+            <button class="btn btn-sm btn-dokan"><i class="bi bi-check-lg me-1"></i>{{ t.confirm_sync }}</button>
+          </form>
+          <form method="POST" action="{{ url_for('seller_update_order_status', order_id=o.order_id) }}">
+            <input type="hidden" name="status" value="Rejected">
+            <button class="btn btn-sm btn-outline-danger">{{ t.reject }}</button>
+          </form>
+        {% elif o.status == 'Confirmed' %}
+          {% if o.delivery_type == 'Home Delivery' %}
+            <form method="POST" action="{{ url_for('seller_update_order_status', order_id=o.order_id) }}">
+              <input type="hidden" name="status" value="Out for Delivery">
+              <button class="btn btn-sm btn-primary rounded-3">{{ t.out_for_delivery }}</button>
+            </form>
+          {% else %}
+            <form method="POST" action="{{ url_for('seller_update_order_status', order_id=o.order_id) }}">
+              <input type="hidden" name="status" value="Picked Up">
+              <button class="btn btn-sm btn-success rounded-3">{{ t.mark_picked_up }}</button>
+            </form>
+          {% endif %}
+        {% elif o.status == 'Out for Delivery' %}
+          <form method="POST" action="{{ url_for('seller_update_order_status', order_id=o.order_id) }}">
+            <input type="hidden" name="status" value="Delivered">
+            <button class="btn btn-sm btn-success rounded-3">{{ t.mark_delivered }}</button>
+          </form>
+        {% endif %}
+        <a href="{{ url_for('order_receipt', order_id=o.order_id) }}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-3 ms-auto">
+          <i class="bi bi-printer me-1"></i> {{ t.print_bill }}
+        </a>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="dk-card p-4 text-center text-muted">-</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- ==================== TAB: PAYMENT APPROVAL ==================== -->
+{% if active_tab == 'payments' %}
+<div class="dk-card p-4">
+  <h2 class="h6 fw-bold mb-3"><i class="bi bi-qr-code-scan text-success me-1"></i> {{ t.payment_verify_title }}</h2>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead class="table-light">
+        <tr><th>{{ t.customer }}</th><th>{{ t.method_txn }}</th><th>{{ t.amount }}</th><th>{{ t.for_what }}</th><th>{{ t.status }}</th><th class="text-end">{{ t.verify_action }}</th></tr>
+      </thead>
+      <tbody>
+        {% for pay in payments %}
+        <tr>
+          <td>
+            <div class="fw-bold">{{ pay.customer_name }}</div>
+            <div class="small text-muted">{{ pay.customer_mobile }} · {{ pay.created_at }}</div>
+          </td>
+          <td>
+            <span class="badge bg-success-subtle text-success border border-success-subtle">{{ pay.method }}</span>
+            <div class="small fw-semibold mt-1">Ref: <code>{{ pay.reference }}</code></div>
+          </td>
+          <td class="fw-bolder fs-6">Rs {{ "%.0f"|format(pay.amount) }}</td>
+          <td class="small">{{ pay.order_id or 'Udharo Baki' }}<div class="text-muted">{{ pay.note }}</div></td>
+          <td>
+            <span class="badge {{ 'text-bg-warning' if pay.status == 'pending' else ('text-bg-success' if pay.status == 'approved' else 'text-bg-danger') }}">
+              {{ pay.status|upper }}
+            </span>
+            {% if pay.reject_reason %}<div class="small text-danger">{{ pay.reject_reason }}</div>{% endif %}
+          </td>
+          <td class="text-end">
+            {% if pay.status == 'pending' %}
+            <div class="d-inline-flex gap-1 align-items-center">
+              <form method="POST" action="{{ url_for('seller_handle_payment', payment_id=pay.payment_id, action='approve') }}">
+                <button class="btn btn-sm btn-dokan"><i class="bi bi-check2-circle me-1"></i>{{ t.approve }}</button>
+              </form>
+              <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejPay{{ pay.payment_id }}">{{ t.reject }}</button>
+            </div>
+
+            <div class="modal fade" id="rejPay{{ pay.payment_id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content rounded-4 text-start">
+                  <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">{{ t.reject }} #{{ pay.payment_id }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                  </div>
+                  <form method="POST" action="{{ url_for('seller_handle_payment', payment_id=pay.payment_id, action='reject') }}">
+                    <div class="modal-body">
+                      <label class="form-label small fw-semibold">Reason</label>
+                      <input type="text" name="reject_reason" class="form-control form-control-sm" value="Txn ID not verified in eSewa/Khalti" required>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                      <button type="submit" class="btn btn-danger btn-sm w-100">{{ t.reject }}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            {% else %}
+              <span class="small text-muted">{{ t.processed }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted">-</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function copyReminder(name, baki, shopName, esewa) {
+    const msg = `Namaste ${name} ji, ${shopName} bata DOKAN reminder: Tapai ko udharo baki Rs ${baki} cha. Sajilai tirna eSewa (${esewa}) ma pathayera DOKAN app ma submit garnuhola. Dhanyabad!`;
+    navigator.clipboard?.writeText(msg).then(() => {
+      alert("Copied polite Nepali reminder to clipboard:\n\n" + msg);
+    }).catch(() => {
+      prompt("Copy this reminder:", msg);
+    });
+  }
+</script>
+{% endblock %}

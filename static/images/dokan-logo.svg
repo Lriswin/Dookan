@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="dokanGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#065F46"/>
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="0" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded Emblem Background -->
+  <rect x="6" y="6" width="108" height="108" rx="28" fill="url(#dokanGrad)"/>
+  <rect x="11" y="11" width="98" height="98" rx="23" stroke="rgba(255,255,255,0.18)" stroke-width="2"/>
+  <!-- Subtle Pasal Awning Stripes on top -->
+  <path d="M22 24C22 18.4772 26.4772 14 32 14H88C93.5228 14 98 18.4772 98 24V27H22V24Z" fill="url(#goldAccent)"/>
+  <rect x="36" y="14" width="10" height="13" fill="#0F766E" opacity="0.35"/>
+  <rect x="56" y="14" width="10" height="13" fill="#0F766E" opacity="0.35"/>
+  <rect x="76" y="14" width="10" height="13" fill="#0F766E" opacity="0.35"/>
+  <!-- Bold Stylized "D" Monogram -->
+  <path d="M35 36H62C80.2254 36 93 48.0883 93 65C93 81.9117 80.2254 94 62 94H35C32.2386 94 30 91.7614 30 89V41C30 38.2386 32.2386 36 35 36Z" fill="#FFFFFF"/>
+  <!-- Inner Counter Cutout of D styled like a shop window + ledger line -->
+  <path d="M47 49H61C71.4934 49 78 55.6274 78 65C78 74.3726 71.4934 81 61 81H47V49Z" fill="url(#dokanGrad)"/>
+  <!-- Golden Ledger Check / Spark inside D -->
+  <path d="M54 65.5L60 71.5L71 58.5" stroke="#FBBF24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
