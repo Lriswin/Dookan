@@ -151,6 +151,14 @@ def init_db() -> None:
                 sale_date TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+                        CREATE TABLE IF NOT EXISTS chat_logs (
+                chat_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shop_id INTEGER DEFAULT NULL,
+                role TEXT NOT NULL,
+                user_message TEXT NOT NULL,
+                bot_reply TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
