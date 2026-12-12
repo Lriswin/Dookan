@@ -1,0 +1,123 @@
+<!-- Floating Expandable DOKAN AI Assistant (hidden when printing receipts) -->
+<div class="no-print" id="dokan-chat-wrapper" style="position:fixed; bottom:20px; right:20px; z-index:1050;">
+  <div id="dokan-chat-box" class="card shadow-lg border-0 rounded-4 d-none mb-2" style="width:370px; max-width:92vw;">
+    <div class="card-header text-white d-flex justify-content-between align-items-center rounded-top-4 py-2" style="background:#0f5132;">
+      <span class="fw-bold small"><i class="bi bi-stars me-1"></i> DOKAN AI ({{ session.get('role', 'guest')|title }})</span>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm text-white p-0" title="New Chat" onclick="resetDokanChat()"><i class="bi bi-arrow-clockwise"></i></button>
+        <button type="button" class="btn btn-sm text-white p-0" title="Expand / Shrink" onclick="toggleChatSize()"><i class="bi bi-arrows-angle-expand"></i></button>
+        <button type="button" class="btn btn-sm text-white p-0" title="Close" onclick="toggleDokanChat()"><i class="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+
+    <div id="dokan-chat-messages" class="card-body p-3 bg-light" style="height:320px; overflow-y:auto; font-size:0.88rem;">
+      <div class="p-2 rounded-3 bg-white border mb-2">
+        Namaste! I'm <strong>DOKAN AI</strong>. Ask me about live stock, shops on DOKAN, app guidance, recipes, or any general question!
+      </div>
+    </div>
+
+    <div class="px-2 py-1 bg-white border-top d-flex gap-1 flex-wrap">
+      {% if session.get('role') == 'seller' %}
+        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="quickAsk('Show low stock alerts')">Low stock?</button>
+        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="quickAsk('Tips to manage kirana udharo & profit?')">Shop tips?</button>
+      {% else %}
+        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="quickAsk('Which shops and products are available?')">Shops &amp; stock?</button>
+        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="quickAsk('Suggest a quick Nepali meal using your in-stock items')">Meal idea?</button>
+      {% endif %}
+    </div>
+
+    <form id="dokan-chat-form" class="card-footer bg-white p-2 d-flex gap-2 rounded-bottom-4">
+      <input id="dokan-chat-input" type="text" class="form-control form-control-sm" placeholder="Ask anything (stock, shops, web)..." autocomplete="off" required>
+      <button type="submit" class="btn btn-success btn-sm px-3"><i class="bi bi-send-fill"></i></button>
+    </form>
+  </div>
+
+  <button type="button" onclick="toggleDokanChat()" class="btn btn-success rounded-pill shadow px-3 py-2 fw-bold float-end">
+    <i class="bi bi-stars me-1"></i> Ask DOKAN AI
+  </button>
+</div>
+
+<script>
+  let chatAlertsLoaded = false;
+  let chatExpanded = false;
+
+  function toggleDokanChat() {
+    const box = document.getElementById("dokan-chat-box");
+    box.classList.toggle("d-none");
+    if (!box.classList.contains("d-none") && !chatAlertsLoaded) {
+      chatAlertsLoaded = true;
+      fetch("/api/chat/alerts")
+        .then(r => r.json())
+        .then(data => {
+          if (data.alerts && data.alerts.length) {
+            appendChatMsg("Stock Alert: " + data.alerts.join(" | "), "bot");
+          }
+        });
+    }
+  }
+
+  function toggleChatSize() {
+    const box = document.getElementById("dokan-chat-box");
+    const msgs = document.getElementById("dokan-chat-messages");
+    chatExpanded = !chatExpanded;
+    box.style.width = chatExpanded ? "520px" : "370px";
+    msgs.style.height = chatExpanded ? "450px" : "320px";
+  }
+
+  async function resetDokanChat() {
+    await fetch("/api/chat/reset", { method: "POST" });
+    document.getElementById("dokan-chat-messages").innerHTML =
+      '<div class="p-2 rounded-3 bg-white border mb-2">Started a new chat! Ask me anything about DOKAN, shops, stock, or general topics.</div>';
+  }
+
+  function formatSafeText(text) {
+    // Escape HTML first, then render simple **bold** and line breaks safely
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+  }
+
+  function appendChatMsg(text, sender, id = "") {
+    const container = document.getElementById("dokan-chat-messages");
+    const div = document.createElement("div");
+    if (id) div.id = id;
+    div.className = sender === "user"
+      ? "p-2 rounded-3 bg-success text-white mb-2 ms-4"
+      : "p-2 rounded-3 bg-white border mb-2 me-3";
+    div.innerHTML = sender === "user" ? formatSafeText(text) : formatSafeText(text);
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function quickAsk(q) {
+    document.getElementById("dokan-chat-input").value = q;
+    document.getElementById("dokan-chat-form").dispatchEvent(new Event("submit"));
+  }
+
+  document.getElementById("dokan-chat-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("dokan-chat-input");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    appendChatMsg(msg, "user");
+    input.value = "";
+    appendChatMsg("Thinking...", "bot", "dokan-thinking");
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message: msg})
+      });
+      const data = await res.json();
+      document.getElementById("dokan-thinking")?.remove();
+      appendChatMsg(data.reply || data.error || "No response.", "bot");
+    } catch {
+      document.getElementById("dokan-thinking")?.remove();
+      appendChatMsg("Could not reach server. Please try again.", "bot");
+    }
+  });
+</script>

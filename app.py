@@ -1,7 +1,5 @@
 """DOKAN - Dual View Digital Management System for Local Shops (Smart Pasal)."""
 
-from __future__ import annotations
-
 import json
 import re
 from datetime import date, datetime, timedelta
@@ -1457,6 +1455,8 @@ def order_receipt(order_id: str):
     finally:
         conn.close()
 
+from chatbot import chatbot_bp
+app.register_blueprint(chatbot_bp)
 
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5000)
