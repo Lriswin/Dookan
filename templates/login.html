@@ -1,281 +1,125 @@
 {% extends "base.html" %}
-{% block title %}DOKAN — Login &amp; Live Shop Preview{% endblock %}
+{% block title %}DOKAN — Login{% endblock %}
 {% block body_class %}dk-login-hero{% endblock %}
 
 {% block content %}
-<div class="row g-4 align-items-stretch mt-1">
-
-  <!-- LEFT COLUMN: Role Selection Login Card -->
-  <div class="col-lg-5">
-    <div class="dk-card p-4 h-100 d-flex flex-column justify-content-between">
-      <div>
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <img src="{{ url_for('static', filename='images/dokan-logo.svg') }}" alt="DOKAN Logo D" width="54" height="54">
-          <div>
-            <h1 class="h3 fw-bolder mb-0 text-dark">{{ t.welcome_to }} <span style="color: var(--dk-emerald);">DOKAN</span></h1>
-            <p class="text-muted small mb-0">{{ t.login_tagline }}</p>
-          </div>
+<!-- Main Centered Container -->
+<div class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
+  
+  <!-- The Green Box -->
+  <div class="dk-preview-shell p-4 p-md-5 rounded-5 shadow-lg w-100" style="max-width: 500px;">
+    
+    <!-- The White Login Box Inside -->
+    <div class="dk-card p-4 rounded-4 bg-white">
+      
+      <!-- Header -->
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <img src="{{ url_for('static', filename='images/dokan-logo.svg') }}" alt="DOKAN Logo D" width="54" height="54">
+        <div>
+          <h1 class="h3 fw-bolder mb-0 text-dark">Welcome to <span style="color: var(--dk-emerald);">DOKAN</span></h1>
+          <p class="text-muted small mb-0">{{ t.login_tagline }}</p>
         </div>
+      </div>
 
-        {% if unregistered_shop %}
-        <!-- Unregistered Customer Alert + Request to Register -->
-        <div class="alert alert-warning border-warning rounded-4 p-3 mb-3">
-          <div class="fw-bold mb-1"><i class="bi bi-person-exclamation me-1"></i> {{ t.not_registered_title }}</div>
-          <p class="small mb-2">
-            <strong>{{ entered_mobile }}</strong> {{ t.not_registered_desc }} <strong>{{ unregistered_shop.shop_name }}</strong>.
-            {{ t.visit_or_call }} <a href="tel:{{ unregistered_shop.phone }}" class="fw-bold">{{ unregistered_shop.phone }}</a>, {{ t.or_send_req }}
-          </p>
-          <form method="POST" action="{{ url_for('request_register') }}" class="row g-2">
-            <input type="hidden" name="shop_id" value="{{ unregistered_shop.shop_id }}">
-            <input type="hidden" name="name" value="{{ entered_name }}">
-            <input type="hidden" name="mobile" value="{{ entered_mobile }}">
-            <div class="col-12">
-              <input type="text" name="address" class="form-control form-control-sm rounded-3" placeholder="{{ t.landmark_ph }}">
-            </div>
-            <div class="col-12">
-              <input type="text" name="note" class="form-control form-control-sm rounded-3" placeholder="{{ t.note_owner_ph }}">
-            </div>
-            <div class="col-12">
-              <button type="submit" class="btn btn-saffron btn-sm w-100">
-                <i class="bi bi-send-check me-1"></i> {{ t.request_register_btn }}
-              </button>
-            </div>
-          </form>
-        </div>
-        {% endif %}
-
-        <!-- Role Switch Tabs -->
-        <div class="dk-role-tabs mb-3" role="tablist">
-          <button type="button" class="dk-role-tab {{ 'active' if selected_role == 'seller' else '' }}" id="tabSellerBtn" onclick="switchRole('seller')">
-            <i class="bi bi-shop"></i> {{ t.role_seller }}
-          </button>
-          <button type="button" class="dk-role-tab {{ 'active' if selected_role == 'customer' else '' }}" id="tabCustomerBtn" onclick="switchRole('customer')">
-            <i class="bi bi-person-badge"></i> {{ t.role_customer }}
-          </button>
-        </div>
-
-        <!-- Login Form -->
-        <form method="POST" action="{{ url_for('login') }}" id="loginForm">
-          <input type="hidden" name="role" id="roleInput" value="{{ selected_role }}">
-
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">{{ t.your_name }}</label>
-            <div class="input-group">
-              <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
-              <input type="text" name="name" id="nameInput" class="form-control" placeholder="{{ t.name_ph }}" value="{{ entered_name or '' }}" required>
-            </div>
+      {% if unregistered_shop %}
+      <!-- Unregistered Customer Alert + Request to Register -->
+      <div class="alert alert-warning border-warning rounded-4 p-3 mb-3">
+        <div class="fw-bold mb-1"><i class="bi bi-person-exclamation me-1"></i> {{ t.not_registered_title }}</div>
+        <p class="small mb-2">
+          <strong>{{ entered_mobile }}</strong> {{ t.not_registered_desc }} <strong>{{ unregistered_shop.shop_name }}</strong>.
+          {{ t.visit_or_call }} <a href="tel:{{ unregistered_shop.phone }}" class="fw-bold">{{ unregistered_shop.phone }}</a>, {{ t.or_send_req }}
+        </p>
+        <form method="POST" action="{{ url_for('request_register') }}" class="row g-2">
+          <input type="hidden" name="shop_id" value="{{ unregistered_shop.shop_id }}">
+          <input type="hidden" name="name" value="{{ entered_name }}">
+          <input type="hidden" name="mobile" value="{{ entered_mobile }}">
+          <div class="col-12">
+            <input type="text" name="address" class="form-control form-control-sm rounded-3" placeholder="{{ t.landmark_ph }}">
           </div>
-
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">{{ t.mobile_number }}</label>
-            <div class="input-group">
-              <span class="input-group-text bg-light"><i class="bi bi-phone"></i></span>
-              <input type="text" name="mobile" id="mobileInput" class="form-control" placeholder="9841234567" value="{{ entered_mobile or '' }}" required>
-            </div>
+          <div class="col-12">
+            <input type="text" name="note" class="form-control form-control-sm rounded-3" placeholder="{{ t.note_owner_ph }}">
           </div>
-
-          <!-- Seller-Only PIN Field -->
-          <div class="mb-3 {{ '' if selected_role == 'seller' else 'd-none' }}" id="sellerFields">
-            <label class="form-label fw-semibold small">{{ t.seller_pin }}</label>
-            <div class="input-group">
-              <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
-              <input type="password" name="pin" id="pinInput" class="form-control" placeholder="1234" value="1234">
-            </div>
-            <div class="form-text">{{ t.pin_hint }} <code>1234</code>.</div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-saffron btn-sm w-100">
+              <i class="bi bi-send-check me-1"></i> {{ t.request_register_btn }}
+            </button>
           </div>
-
-          <!-- Customer-Only Shop Selector -->
-          <div class="mb-3 {{ '' if selected_role == 'customer' else 'd-none' }}" id="customerFields">
-            <label class="form-label fw-semibold small">{{ t.select_shop }}</label>
-            <div class="input-group">
-              <span class="input-group-text bg-light"><i class="bi bi-geo-alt"></i></span>
-              <select name="shop_id" id="shopSelect" class="form-select">
-                {% for s in shops %}
-                  <option value="{{ s.shop_id }}">{{ s.shop_name }} ({{ s.shop_code }}) — {{ s.address }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="form-text">{{ t.customer_hint }}</div>
-          </div>
-
-          <button type="submit" class="btn btn-dokan w-100 py-2 fs-6 mb-3" id="loginSubmitBtn">
-            <i class="bi bi-box-arrow-in-right me-1"></i>
-            <span id="loginBtnText">{{ t.open_seller_btn if selected_role == 'seller' else t.open_customer_btn }}</span>
-          </button>
         </form>
+      </div>
+      {% endif %}
 
-        <!-- 1-Click Demo Accounts -->
-        <div class="bg-light rounded-4 p-3 border">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small fw-bold text-muted text-uppercase"><i class="bi bi-magic me-1 text-warning"></i> {{ t.demo_fill_title }}</span>
-            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" data-bs-toggle="modal" data-bs-target="#newShopModal">
-              {{ t.register_new_shop }}
-            </button>
-          </div>
-          <div class="d-grid gap-2">
-            <button type="button" class="btn btn-sm btn-outline-success text-start rounded-3" onclick="fillDemo('seller', 'Ram Bahadur Thapa', '9841000001', '1234')">
-              <strong>{{ t.demo_seller_label }}</strong> Ram Kirana Pasal · <code>9841000001</code> (PIN: <code>1234</code>)
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-primary text-start rounded-3" onclick="fillDemo('customer', 'Ramila Gurung', '9841234567', '')">
-              <strong>{{ t.demo_customer_label }}</strong> Ramila Gurung · <code>9841234567</code> (Baki: Rs 800)
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary text-start rounded-3" onclick="fillDemo('customer', 'Nabin Tamang', '9809998877', '')">
-              <strong>{{ t.demo_unreg_label }}</strong> <code>9809998877</code> {{ t.demo_unreg_hint }}
-            </button>
-          </div>
-        </div>
+      <!-- Role Switch Tabs -->
+      <div class="dk-role-tabs mb-4" role="tablist">
+        <button type="button" class="dk-role-tab {{ 'active' if selected_role == 'seller' else '' }}" id="tabSellerBtn" onclick="switchRole('seller')">
+          <i class="bi bi-shop"></i> {{ t.role_seller }}
+        </button>
+        <button type="button" class="dk-role-tab {{ 'active' if selected_role == 'customer' else '' }}" id="tabCustomerBtn" onclick="switchRole('customer')">
+          <i class="bi bi-person-badge"></i> {{ t.role_customer }}
+        </button>
       </div>
 
-      <div class="mt-3 pt-2 border-top d-flex justify-content-between small text-muted">
-        <span><i class="bi bi-database-check text-success me-1"></i> {{ preview_stats.shops }} {{ t.active_shops }}</span>
-        <span><i class="bi bi-box-seam text-warning me-1"></i> {{ preview_stats.products }} {{ t.live_items }}</span>
-        <span><i class="bi bi-people text-primary me-1"></i> {{ preview_stats.customers }} {{ t.customers_label }}</span>
-      </div>
-    </div>
-  </div>
+      <!-- Login Form -->
+      <form method="POST" action="{{ url_for('login') }}" id="loginForm">
+        <input type="hidden" name="role" id="roleInput" value="{{ selected_role }}">
 
-  <!-- RIGHT COLUMN: Live Interactive View Showcase ON the Login Page! -->
-  <div class="col-lg-7">
-    <div class="dk-preview-shell h-100 d-flex flex-column justify-content-between gap-3">
-      <!-- Top Hero Banner + Artwork -->
-      <div class="row g-3 align-items-center">
-        <div class="col-md-7">
-          <span class="badge rounded-pill bg-warning text-dark fw-bold mb-2">
-            <i class="bi bi-eye-fill me-1"></i> {{ t.live_preview_badge }}
-          </span>
-          <h2 class="h4 fw-bolder mb-1" id="previewHeadline">
-            {{ t.seller_preview_headline if selected_role == 'seller' else t.customer_preview_headline }}
-          </h2>
-          <p class="small mb-0 opacity-75" id="previewSubhead">
-            {{ t.seller_preview_sub if selected_role == 'seller' else t.customer_preview_sub }}
-          </p>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t.your_name }}</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+            <input type="text" name="name" id="nameInput" class="form-control" placeholder="{{ t.name_ph }}" value="{{ entered_name or '' }}" required>
+          </div>
         </div>
-        <div class="col-md-5">
-          <img src="{{ url_for('static', filename='images/dokan-hero.jpg') }}" alt="DOKAN Nepali Kirana Store" class="img-fluid rounded-4 shadow-sm border border-light border-opacity-25" style="max-height: 145px; width: 100%; object-fit: cover;">
-        </div>
-      </div>
 
-      <!-- Dynamic Role Preview Card -->
-      <div id="sellerPreviewPane" class="{{ '' if selected_role == 'seller' else 'd-none' }}">
-        <div class="dk-preview-mock-card">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <div class="fw-bold text-dark"><i class="bi bi-journal-check text-success me-1"></i> {{ t.live_khata_snapshot }} ({{ primary_shop.shop_name if primary_shop else 'DOKAN' }})</div>
-            <span class="badge text-bg-success">{{ t.seller_view_badge }}</span>
-          </div>
-          <div class="row g-2 text-center">
-            <div class="col-6 col-sm-3">
-              <div class="p-2 rounded-3 bg-light">
-                <div class="small text-muted fw-semibold">{{ t.today_sales }}</div>
-                <div class="fw-bolder text-success">Rs {{ "%.0f"|format(preview_seller.sales_today) }}</div>
-              </div>
-            </div>
-            <div class="col-6 col-sm-3">
-              <div class="p-2 rounded-3 bg-light">
-                <div class="small text-muted fw-semibold">{{ t.today_expenses }}</div>
-                <div class="fw-bolder text-warning">Rs {{ "%.0f"|format(preview_seller.expenses_today) }}</div>
-              </div>
-            </div>
-            <div class="col-6 col-sm-3">
-              <div class="p-2 rounded-3 bg-light">
-                <div class="small text-muted fw-semibold">{{ t.today_profit }}</div>
-                <div class="fw-bolder text-primary">Rs {{ "%.0f"|format(preview_seller.profit_today) }}</div>
-              </div>
-            </div>
-            <div class="col-6 col-sm-3">
-              <div class="p-2 rounded-3 bg-danger-subtle">
-                <div class="small text-danger fw-semibold">{{ t.total_market_baki }}</div>
-                <div class="fw-bolder text-danger">Rs {{ "%.0f"|format(preview_seller.total_baki) }}</div>
-              </div>
-            </div>
-          </div>
-          <div class="d-flex flex-wrap gap-2 mt-3 small">
-            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-check2-circle me-1"></i>{{ t.feat_auto_stock }}</span>
-            <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1"><i class="bi bi-bell-fill me-1"></i>{{ t.feat_low_stock }}</span>
-            <span class="badge bg-info-subtle text-dark border border-info-subtle px-2 py-1"><i class="bi bi-qr-code-scan me-1"></i>{{ t.feat_qr_approval }}</span>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t.mobile_number }}</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-phone"></i></span>
+            <input type="text" name="mobile" id="mobileInput" class="form-control" placeholder="9841234567" value="{{ entered_mobile or '' }}" required>
           </div>
         </div>
+
+        <!-- Seller-Only PIN Field -->
+        <div class="mb-3 {{ '' if selected_role == 'seller' else 'd-none' }}" id="sellerFields">
+          <label class="form-label fw-semibold small">{{ t.seller_pin }}</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
+            <input type="password" name="pin" id="pinInput" class="form-control" placeholder="1234" value="1234">
+          </div>
+          <div class="form-text">{{ t.pin_hint }} <code>1234</code>.</div>
+        </div>
+
+        <!-- Customer-Only Shop Selector -->
+        <div class="mb-3 {{ '' if selected_role == 'customer' else 'd-none' }}" id="customerFields">
+          <label class="form-label fw-semibold small">{{ t.select_shop }}</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-geo-alt"></i></span>
+            <select name="shop_id" id="shopSelect" class="form-select">
+              {% for s in shops %}
+                <option value="{{ s.shop_id }}">{{ s.shop_name }} ({{ s.shop_code }}) — {{ s.address }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-text">{{ t.customer_hint }}</div>
+        </div>
+
+        <button type="submit" class="btn btn-dokan w-100 py-2 fs-6 mb-3" id="loginSubmitBtn">
+          <i class="bi bi-box-arrow-in-right me-1"></i>
+          <span id="loginBtnText">{{ t.open_seller_btn if selected_role == 'seller' else t.open_customer_btn }}</span>
+        </button>
+      </form>
+
+      <!-- Register New Shop Link (Moved from Demo Box) -->
+      <div class="text-center mt-2">
+        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold text-muted" data-bs-toggle="modal" data-bs-target="#newShopModal">
+          <i class="bi bi-plus-circle me-1"></i>{{ t.register_new_shop }}
+        </button>
       </div>
 
-      <div id="customerPreviewPane" class="{{ '' if selected_role == 'customer' else 'd-none' }}">
-        <div class="dk-preview-mock-card">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <div class="fw-bold text-dark"><i class="bi bi-person-heart text-success me-1"></i> {{ t.sample_cust_hisab }} ({{ preview_customer.name }})</div>
-            <span class="badge text-bg-warning">{{ t.customer_view_badge }}</span>
-          </div>
-          <div class="row g-2 text-center">
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-light">
-                <div class="small text-muted fw-semibold">{{ t.udharo_taken }}</div>
-                <div class="fw-bolder">Rs {{ "%.0f"|format(preview_customer.taken) }}</div>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-success-subtle">
-                <div class="small text-success fw-semibold">{{ t.total_paid }}</div>
-                <div class="fw-bolder text-success">Rs {{ "%.0f"|format(preview_customer.paid) }}</div>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-danger-subtle">
-                <div class="small text-danger fw-semibold">{{ t.remaining_baki }}</div>
-                <div class="fw-bolder text-danger">Rs {{ "%.0f"|format(preview_customer.baki) }}</div>
-              </div>
-            </div>
-          </div>
-          <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small text-muted">
-            <span><i class="bi bi-lock-fill text-success me-1"></i>{{ t.only_your_phone }}</span>
-            <span class="badge text-bg-success">{{ t.payment_now_ready }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Live Storefront Product Strip visible right on Login Page -->
-      <div class="dk-preview-glass">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="small fw-bold text-uppercase"><i class="bi bi-basket2-fill text-warning me-1"></i> {{ t.live_instock_at }} {{ primary_shop.shop_name if primary_shop else 'DOKAN' }}</span>
-          <span class="small opacity-75">{{ t.synced_shared_db }}</span>
-        </div>
-        <div class="row g-2">
-          {% for p in preview_products %}
-          <div class="col-6 col-sm-4">
-            <div class="bg-white text-dark rounded-3 p-2 d-flex align-items-center gap-2 shadow-sm">
-              <img src="{{ url_for('static', filename='images/products/' + p.image) }}" alt="{{ p.name }}" width="36" height="36" class="flex-shrink-0">
-              <div class="overflow-hidden">
-                <div class="small fw-bold text-truncate">{{ p.name }}</div>
-                <div class="small text-success fw-bolder">Rs {{ "%.0f"|format(p.price) }} <span class="text-muted fw-normal">/ {{ p.unit }}</span></div>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-
-      <!-- 3-Step Flow Strip -->
-      <div class="row g-2 text-center small">
-        <div class="col-4">
-          <div class="dk-preview-glass py-2 px-2">
-            <div class="fw-bold text-warning">{{ t.step1_title }}</div>
-            <div class="opacity-75" style="font-size: 0.76rem;">{{ t.step1_sub }}</div>
-          </div>
-        </div>
-        <div class="col-4">
-          <div class="dk-preview-glass py-2 px-2">
-            <div class="fw-bold text-warning">{{ t.step2_title }}</div>
-            <div class="opacity-75" style="font-size: 0.76rem;">{{ t.step2_sub }}</div>
-          </div>
-        </div>
-        <div class="col-4">
-          <div class="dk-preview-glass py-2 px-2">
-            <div class="fw-bold text-warning">{{ t.step3_title }}</div>
-            <div class="opacity-75" style="font-size: 0.76rem;">{{ t.step3_sub }}</div>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </div>
 
-<!-- Modal: Register New Shop -->
+<!-- Modal: Register New Shop (Kept as requested) -->
 <div class="modal fade" id="newShopModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
@@ -335,10 +179,6 @@
     const custTab = document.getElementById('tabCustomerBtn');
     const sellerFields = document.getElementById('sellerFields');
     const custFields = document.getElementById('customerFields');
-    const sellerPrev = document.getElementById('sellerPreviewPane');
-    const custPrev = document.getElementById('customerPreviewPane');
-    const headline = document.getElementById('previewHeadline');
-    const subhead = document.getElementById('previewSubhead');
     const btnText = document.getElementById('loginBtnText');
 
     if (role === 'seller') {
@@ -346,24 +186,17 @@
       custTab.classList.remove('active');
       sellerFields.classList.remove('d-none');
       custFields.classList.add('d-none');
-      sellerPrev.classList.remove('d-none');
-      custPrev.classList.add('d-none');
-      headline.textContent = I18N_LOGIN.sellerHeadline;
-      subhead.textContent = I18N_LOGIN.sellerSub;
       btnText.textContent = I18N_LOGIN.sellerBtn;
     } else {
       custTab.classList.add('active');
       sellerTab.classList.remove('active');
       custFields.classList.remove('d-none');
       sellerFields.classList.add('d-none');
-      custPrev.classList.remove('d-none');
-      sellerPrev.classList.add('d-none');
-      headline.textContent = I18N_LOGIN.customerHeadline;
-      subhead.textContent = I18N_LOGIN.customerSub;
       btnText.textContent = I18N_LOGIN.customerBtn;
     }
   }
 
+  // Kept the fillDemo function in case you ever want to re-enable auto-fill later
   function fillDemo(role, name, mobile, pin) {
     switchRole(role);
     document.getElementById('nameInput').value = name;

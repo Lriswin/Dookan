@@ -147,7 +147,7 @@ body {
   background: linear-gradient(145deg, #0F766E 0%, #064E3B 100%);
   border-radius: 22px;
   color: #FFFFFF;
-  padding: 1.5rem;
+  padding: 2.5rem 2rem;
   box-shadow: 0 20px 45px rgba(6, 78, 59, 0.22);
   position: relative;
   overflow: hidden;
@@ -346,5 +346,12 @@ body {
   }
   body {
     background: #FFFFFF;
+  }
+}
+
+@media (max-width: 576px) {
+  .dk-preview-shell {
+    border-radius: 16px; 
+    padding: 1.5rem 1rem;
   }
 }
