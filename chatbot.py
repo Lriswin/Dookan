@@ -6,6 +6,9 @@ import os
 from datetime import datetime
 from typing import Any
 
+from dotenv import load_dotenv
+load_dotenv()
+
 from flask import Blueprint, jsonify, request, session
 
 from db import get_db
@@ -200,7 +203,8 @@ def generate_ai_reply(user_msg: str, role: str, ctx: dict[str, Any], history: li
             text = (response.text or "").strip()
             if text:
                 return text
-        except Exception:
+        except Exception as e:
+            print("GEMINI ERROR:", e)
             continue
 
     return fallback_reply(user_msg, role, ctx)

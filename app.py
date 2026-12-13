@@ -23,7 +23,6 @@ from translations import TRANSLATIONS
 app = Flask(__name__)
 app.secret_key = "dokan-smart-pasal-buildathon-secret-key"
 
-# Initialize DB on import so flask run / python app.py both work cleanly
 init_db()
 
 
