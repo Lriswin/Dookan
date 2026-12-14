@@ -1,8 +1,10 @@
 """End-to-end verification tests for DOKAN dual-view flows."""
 
 import sys
+import re
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -24,13 +26,13 @@ def run_tests():
         html = resp.get_data(as_text=True)
         assert "DOKAN" in html
         assert "dokan-logo.svg" in html
-        assert "LIVE LOGIN VIEW PREVIEW" in html
+        assert "dk-pasal-smiles" in html
         assert "Live In-Stock Items" in html
 
         # 2. Test Customer login (Ramila: 9841234567) & verify isolation + exact PDF summary
         resp = client.post(
             "/login",
-            data={"role": "customer", "name": "Ramila Gurung", "mobile": "9841234567", "shop_id": "1"},
+            data={"role": "customer", "name": "Ramila Gurung", "mobile": "9841234567", "shop_id": "1", "pin": "1234"},
             follow_redirects=True,
         )
         assert resp.status_code == 200
@@ -67,12 +69,21 @@ def run_tests():
         c2 = dokan_app.app.test_client()
         resp = c2.post(
             "/login",
-            data={"role": "customer", "name": "Nabin Tamang", "mobile": "9809998877", "shop_id": "1"},
+            data={"role": "customer", "name": "Nabin Tamang", "mobile": "9809998877", "shop_id": "1", "pin": "2468"},
         )
-        assert "You are not registered yet!" in resp.get_data(as_text=True)
+        request_html = resp.get_data(as_text=True)
+        assert "Request Shop Access" in request_html
+        assert 'formaction="/request-register"' in request_html
+        assert "customerPinConfirmInput" not in request_html
+        assert "note_owner_ph" not in request_html
         c2.post(
             "/request-register",
-            data={"shop_id": "1", "name": "Nabin Tamang", "mobile": "9809998877", "address": "Tinkune"},
+            data={
+                "shop_id": "1",
+                "name": "Nabin Tamang",
+                "mobile": "9809998877",
+                "pin": "2468",
+            },
         )
 
         # 6. Seller logs in & confirms ORD-004 -> stock reduces (18 -> 16) & Ramila's Baki increases (800 -> 1970)
@@ -110,7 +121,7 @@ def run_tests():
 
         resp = c2.post(
             "/login",
-            data={"role": "customer", "name": "Nabin Tamang", "mobile": "9809998877", "shop_id": "1"},
+            data={"role": "customer", "name": "Nabin Tamang", "mobile": "9809998877", "shop_id": "1", "pin": "2468"},
             follow_redirects=True,
         )
         assert "Namaste, Nabin Tamang!" in resp.get_data(as_text=True)
@@ -120,7 +131,69 @@ def run_tests():
         assert resp.status_code == 200
         assert "BILL / RECEIPT: ORD-004" in resp.get_data(as_text=True)
 
-    print("ALL 10 END-TO-END TESTS PASSED!")
+        # 11–12. Customer and seller can reset PINs with one-time SMS codes
+        dokan_app.app.config["SPARROW_SMS_TOKEN"] = "test-token"
+        dokan_app.app.config["SPARROW_SMS_SENDER"] = "DOKAN"
+
+        def verify_reset(role, mobile, new_pin, shop_id=None):
+            reset_client = dokan_app.app.test_client()
+            sent_messages = []
+
+            def fake_send_sms(destination, message):
+                sent_messages.append((destination, message))
+                return True
+
+            request_data = {"role": role, "mobile": mobile}
+            if shop_id is not None:
+                request_data["shop_id"] = str(shop_id)
+
+            with patch.object(dokan_app, "send_sms", side_effect=fake_send_sms):
+                response = reset_client.post("/password-reset/request", data=request_data)
+                assert response.status_code == 200
+                assert len(sent_messages) == 1
+                assert sent_messages[0][0] == mobile
+                code = re.search(r"\b\d{6}\b", sent_messages[0][1]).group(0)
+                pin_data = {
+                    "role": role,
+                    "mobile": mobile,
+                    "pin": new_pin,
+                    "pin_confirm": new_pin,
+                }
+                if shop_id is not None:
+                    pin_data["shop_id"] = str(shop_id)
+                wrong_code = "000000" if code != "000000" else "000001"
+                response = reset_client.post(
+                    "/password-reset/confirm",
+                    data={**pin_data, "code": wrong_code},
+                    follow_redirects=True,
+                )
+                assert "Incorrect recovery code" in response.get_data(as_text=True)
+                response = reset_client.post(
+                    "/password-reset/confirm",
+                    data={**pin_data, "code": code},
+                    follow_redirects=True,
+                )
+                assert "Your PIN was updated" in response.get_data(as_text=True)
+
+            login_data = {
+                "role": role,
+                "name": "Ramila Gurung" if role == "customer" else "Ram Bahadur Thapa",
+                "mobile": mobile,
+                "pin": new_pin,
+            }
+            if shop_id is not None:
+                login_data["shop_id"] = str(shop_id)
+            response = reset_client.post("/login", data=login_data, follow_redirects=True)
+            assert response.status_code == 200
+            if role == "customer":
+                assert "Namaste, Ramila Gurung!" in response.get_data(as_text=True)
+            else:
+                assert "Ram Kirana" in response.get_data(as_text=True)
+
+        verify_reset("customer", "9841234567", "6789", shop_id=1)
+        verify_reset("seller", "9841000001", "4321")
+
+    print("ALL 12 END-TO-END TESTS PASSED!")
 
 
 if __name__ == "__main__":

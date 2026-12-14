@@ -11,5 +11,19 @@ Then open **http://127.0.0.1:5000/**
 
 ## Demo Credentials (Pre-Seeded)
 - **Seller (Ram Kirana & Daily Pasal):** Mobile `9841000001` | PIN `1234`
-- **Customer (Ramila Gurung):** Mobile `9841234567` | Shop `ramshop` (No password needed)
-- **Unregistered Customer Test:** Any other mobile like `9809998877` (Tests "Request to Register" flow)
+- **Customer (Ramila Gurung):** Mobile `9841234567` | Shop `ramshop` | PIN `1234`
+- **Unregistered Customer Test:** Any other mobile like `9809998877`; submit a shop-access request and wait for seller approval.
+
+Customers set a 4–12 digit PIN when requesting access. After seller approval, they sign in with their mobile number, selected shop, and PIN. Older customer accounts without a PIN can use **Forgot PIN** to set one.
+
+## SMS PIN Recovery
+
+PIN recovery sends a one-time code through Sparrow SMS. Create a Sparrow SMS account and configure its API token and approved sender identity in the environment before starting the app:
+
+```powershell
+$env:SPARROW_SMS_TOKEN = "your-api-token"
+$env:SPARROW_SMS_SENDER = "your-approved-sender"
+python app.py
+```
+
+Restart the app after setting the variables. Recovery codes expire after 10 minutes, are single-use, and allow at most five verification attempts. Without both environment variables, password recovery stays disabled and the app explains that SMS is not configured. Never commit the API token.

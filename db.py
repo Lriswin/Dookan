@@ -8,6 +8,8 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from security import hash_pin
+
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "dokan.db"
 
@@ -57,6 +59,7 @@ def init_db() -> None:
                 address TEXT NOT NULL DEFAULT '',
                 credit_limit INTEGER NOT NULL DEFAULT 5000,
                 created_at TEXT NOT NULL,
+                pin_hash TEXT NOT NULL DEFAULT '',
                 UNIQUE(shop_id, mobile)
             );
 
@@ -68,7 +71,20 @@ def init_db() -> None:
                 address TEXT NOT NULL DEFAULT '',
                 note TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                pin_hash TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS password_reset_codes (
+                target_key TEXT PRIMARY KEY,
+                role TEXT NOT NULL CHECK(role IN ('seller', 'customer')),
+                shop_id INTEGER,
+                mobile TEXT NOT NULL,
+                code_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS products (
@@ -162,6 +178,16 @@ def init_db() -> None:
             """
         )
 
+        for table_name, column_name in (
+            ("customers", "pin_hash"),
+            ("registration_requests", "pin_hash"),
+        ):
+            columns = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+            if column_name not in {column["name"] for column in columns}:
+                conn.execute(
+                    f"ALTER TABLE {table_name} ADD COLUMN {column_name} TEXT NOT NULL DEFAULT ''"
+                )
+
         existing = conn.execute("SELECT COUNT(*) FROM shops").fetchone()[0]
         if existing == 0:
             _seed_demo_data(conn)
@@ -195,11 +221,11 @@ def _seed_demo_data(conn: sqlite3.Connection) -> None:
     # 2. Sellers
     conn.execute(
         "INSERT INTO users (name, mobile, pin, role, shop_id, created_at) VALUES (?, ?, ?, 'seller', 1, ?)",
-        ("Ram Bahadur Thapa", "9841000001", "1234", now_str),
+        ("Ram Bahadur Thapa", "9841000001", hash_pin("1234"), now_str),
     )
     conn.execute(
         "INSERT INTO users (name, mobile, pin, role, shop_id, created_at) VALUES (?, ?, ?, 'seller', 2, ?)",
-        ("Sita Kumari Shrestha", "9851000002", "1234", now_str),
+        ("Sita Kumari Shrestha", "9851000002", hash_pin("1234"), now_str),
     )
 
     # 3. Customers for ramshop (shop_id=1) and sitamart (shop_id=2)
@@ -211,9 +237,13 @@ def _seed_demo_data(conn: sqlite3.Connection) -> None:
         (2, "Anish Poudel", "9846001122", "Baidam Road, Pokhara", 5000),
     ]
     for shop_id, name, mobile, addr, limit in customers:
-        conn.execute(
+        customer_cur = conn.execute(
             "INSERT INTO customers (shop_id, name, mobile, address, credit_limit, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (shop_id, name, mobile, addr, limit, now_str),
+        )
+        conn.execute(
+            "UPDATE customers SET pin_hash = ? WHERE customer_id = ?",
+            (hash_pin("1234"), customer_cur.lastrowid),
         )
 
     # 4. Products for ramshop (shop_id=1)

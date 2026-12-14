@@ -1,8 +1,10 @@
 """DOKAN - Dual View Digital Management System for Local Shops (Smart Pasal)."""
 
 import json
+import os
 import re
-from datetime import date, datetime, timedelta
+import secrets
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from typing import Any
 
@@ -18,10 +20,13 @@ from flask import (
 )
 
 from db import get_db, init_db
+from security import generate_reset_code, hash_code, hash_pin, send_sms, sms_is_configured, verify_pin
 from translations import TRANSLATIONS
 
 app = Flask(__name__)
 app.secret_key = "dokan-smart-pasal-buildathon-secret-key"
+app.config["SPARROW_SMS_TOKEN"] = os.environ.get("SPARROW_SMS_TOKEN", "")
+app.config["SPARROW_SMS_SENDER"] = os.environ.get("SPARROW_SMS_SENDER", "")
 
 init_db()
 
@@ -223,13 +228,16 @@ def login():
             role = request.form.get("role", "customer")
             name = (request.form.get("name") or "").strip()
             mobile = clean_mobile(request.form.get("mobile") or "")
+            if role not in ("seller", "customer"):
+                flash("Please select Seller or Customer.", "danger")
+                return redirect(url_for("login"))
 
             if not name or len(mobile) < 7:
                 flash("Please enter a valid Name and Mobile Number.", "danger")
                 return redirect(url_for("login", role=role))
 
             if role == "seller":
-                pin = (request.form.get("pin") or "").strip()
+                pin = (request.form.get("seller_pin") or request.form.get("pin") or "").strip()
                 user = conn.execute(
                     "SELECT * FROM users WHERE role = 'seller' AND mobile = ?",
                     (mobile,),
@@ -237,9 +245,15 @@ def login():
                 if not user:
                     flash("Seller mobile number not found. Try Demo Seller (9841000001 / PIN 1234) or register a new shop.", "danger")
                     return redirect(url_for("login", role="seller"))
-                if user["pin"] and pin != user["pin"]:
+                if not pin or not verify_pin(pin, user["pin"]):
                     flash("Incorrect Seller PIN. Default demo PIN is 1234.", "danger")
                     return redirect(url_for("login", role="seller"))
+                if not user["pin"].startswith("pbkdf2_sha256$"):
+                    conn.execute(
+                        "UPDATE users SET pin = ? WHERE user_id = ?",
+                        (hash_pin(pin), user["user_id"]),
+                    )
+                    conn.commit()
 
                 shop = conn.execute("SELECT * FROM shops WHERE shop_id = ?", (user["shop_id"],)).fetchone()
                 lang = current_lang()
@@ -267,6 +281,13 @@ def login():
                 (shop["shop_id"], mobile),
             ).fetchone()
             if customer:
+                pin = (request.form.get("pin") or "").strip()
+                if not customer["pin_hash"]:
+                    flash("Set your customer PIN using the SMS recovery option before logging in.", "warning")
+                    return redirect(url_for("password_reset", role="customer", shop_id=shop["shop_id"]))
+                if not pin or not verify_pin(pin, customer["pin_hash"]):
+                    flash("Incorrect customer PIN. Use Forgot PIN if you need to reset it.", "danger")
+                    return redirect(url_for("login", role="customer"))
                 lang = current_lang()
                 session.clear()
                 session["lang"] = lang
@@ -285,6 +306,10 @@ def login():
             unregistered_shop = shop
             entered_name = name
             entered_mobile = mobile
+            flash(
+                f"You're not registered at {shop['shop_name']} yet. Submit a request below and the shopkeeper can approve it.",
+                "info",
+            )
 
         selected_role = request.args.get("role", "seller" if unregistered_shop is None else "customer")
         if unregistered_shop:
@@ -346,7 +371,7 @@ def register_shop():
         shop_id = cur.lastrowid
         user_cur = conn.execute(
             "INSERT INTO users (name, mobile, pin, role, shop_id, created_at) VALUES (?, ?, ?, 'seller', ?, ?)",
-            (owner_name, mobile, pin or "1234", shop_id, now_str),
+            (owner_name, mobile, hash_pin(pin or "1234"), shop_id, now_str),
         )
         conn.commit()
 
@@ -372,15 +397,26 @@ def request_register():
     shop_id = request.form.get("shop_id", type=int)
     name = (request.form.get("name") or "").strip()
     mobile = clean_mobile(request.form.get("mobile") or "")
+    pin = (request.form.get("pin") or "").strip()
     address = (request.form.get("address") or "").strip()
     note = (request.form.get("note") or "").strip()
 
-    if not shop_id or not name or len(mobile) < 7:
-        flash("Please provide your Name and Mobile Number.", "danger")
+    if not shop_id or not name or len(mobile) < 7 or not re.fullmatch(r"\d{4,12}", pin):
+        flash("Please provide your Name, Mobile Number, and a 4–12 digit customer PIN.", "danger")
         return redirect(url_for("login", role="customer"))
-
     conn = get_db()
     try:
+        shop = conn.execute("SELECT 1 FROM shops WHERE shop_id = ?", (shop_id,)).fetchone()
+        if not shop:
+            flash("Please select a valid shop.", "danger")
+            return redirect(url_for("login", role="customer"))
+        registered = conn.execute(
+            "SELECT 1 FROM customers WHERE shop_id = ? AND mobile = ?",
+            (shop_id, mobile),
+        ).fetchone()
+        if registered:
+            flash("This mobile number is already registered. Please log in or use Forgot PIN.", "info")
+            return redirect(url_for("login", role="customer"))
         already = conn.execute(
             "SELECT 1 FROM registration_requests WHERE shop_id = ? AND mobile = ? AND status = 'pending'",
             (shop_id, mobile),
@@ -390,14 +426,205 @@ def request_register():
         else:
             conn.execute(
                 """
-                INSERT INTO registration_requests (shop_id, name, mobile, address, note, status, created_at)
-                VALUES (?, ?, ?, ?, ?, 'pending', ?)
+                INSERT INTO registration_requests (shop_id, name, mobile, address, note, status, created_at, pin_hash)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
                 """,
-                (shop_id, name, mobile, address, note, datetime.now().strftime("%Y-%m-%d %H:%M")),
+                (
+                    shop_id,
+                    name,
+                    mobile,
+                    address,
+                    note,
+                    datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    hash_pin(pin),
+                ),
             )
             conn.commit()
             flash("Request to Register sent! Pasale Dai/Didi will approve it shortly.", "success")
         return redirect(url_for("login", role="customer"))
+    finally:
+        conn.close()
+
+
+@app.route("/password-reset", methods=["GET"])
+def password_reset():
+    conn = get_db()
+    try:
+        shops = conn.execute("SELECT shop_id, shop_name FROM shops ORDER BY shop_id").fetchall()
+    finally:
+        conn.close()
+    return render_template(
+        "password_reset.html",
+        shops=shops,
+        reset_context=None,
+        selected_role=request.args.get("role", "seller"),
+        selected_shop_id=request.args.get("shop_id", type=int),
+    )
+
+
+@app.route("/password-reset/request", methods=["POST"])
+def request_password_reset():
+    role = request.form.get("role", "")
+    mobile = clean_mobile(request.form.get("mobile") or "")
+    shop_id = request.form.get("shop_id", type=int) if role == "customer" else None
+
+    if role not in ("seller", "customer") or len(mobile) != 10:
+        flash("Choose an account type and enter a valid 10-digit mobile number.", "danger")
+        return redirect(url_for("password_reset"))
+    if role == "customer" and not shop_id:
+        flash("Please select the shop where you are registered.", "danger")
+        return redirect(url_for("password_reset", role=role))
+    if not sms_is_configured():
+        flash("SMS recovery is not configured yet. Ask the administrator to configure Sparrow SMS.", "warning")
+        return redirect(url_for("password_reset", role=role, shop_id=shop_id))
+
+    conn = get_db()
+    try:
+        if role == "seller":
+            account = conn.execute(
+                "SELECT 1 FROM users WHERE role = 'seller' AND mobile = ?",
+                (mobile,),
+            ).fetchone()
+        else:
+            account = conn.execute(
+                "SELECT 1 FROM customers WHERE shop_id = ? AND mobile = ?",
+                (shop_id, mobile),
+            ).fetchone()
+
+        target_key = f"{role}:{shop_id or 0}:{mobile}"
+        if account:
+            now = datetime.now(timezone.utc)
+            existing = conn.execute(
+                "SELECT created_at FROM password_reset_codes WHERE target_key = ?",
+                (target_key,),
+            ).fetchone()
+            can_resend = not existing or now - datetime.fromisoformat(existing["created_at"]) >= timedelta(seconds=60)
+            if can_resend:
+                code = generate_reset_code()
+                if send_sms(mobile, f"DOKAN verification code: {code}. Valid for 10 minutes. Do not share it."):
+                    salt = secrets.token_bytes(16)
+                    now_text = now.isoformat(timespec="seconds")
+                    expires_text = (now + timedelta(minutes=10)).isoformat(timespec="seconds")
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO password_reset_codes
+                            (target_key, role, shop_id, mobile, code_hash, salt, created_at, expires_at, attempts)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+                        """,
+                        (
+                            target_key,
+                            role,
+                            shop_id,
+                            mobile,
+                            hash_code(code, salt),
+                            salt.hex(),
+                            now_text,
+                            expires_text,
+                        ),
+                    )
+                    conn.commit()
+                    flash("If the account details match, a recovery code has been sent to that mobile number.", "info")
+                else:
+                    flash("If the account details match, recovery could not be completed. Contact the shop administrator.", "warning")
+            else:
+                flash("If the account details match, a recovery code has been sent to that mobile number.", "info")
+        else:
+            flash("If the account details match, a recovery code has been sent to that mobile number.", "info")
+
+        shops = conn.execute("SELECT shop_id, shop_name FROM shops ORDER BY shop_id").fetchall()
+        return render_template(
+            "password_reset.html",
+            shops=shops,
+            reset_context={"role": role, "shop_id": shop_id, "mobile": mobile},
+            selected_role=role,
+            selected_shop_id=shop_id,
+        )
+    finally:
+        conn.close()
+
+
+@app.route("/password-reset/confirm", methods=["POST"])
+def confirm_password_reset():
+    role = request.form.get("role", "")
+    mobile = clean_mobile(request.form.get("mobile") or "")
+    shop_id = request.form.get("shop_id", type=int) if role == "customer" else None
+    if role not in ("seller", "customer") or len(mobile) != 10 or (role == "customer" and not shop_id):
+        flash("Request a new recovery code first.", "warning")
+        return redirect(url_for("password_reset"))
+    target_key = f"{role}:{shop_id or 0}:{mobile}"
+    reset_context = {"role": role, "shop_id": shop_id, "mobile": mobile}
+
+    pin = (request.form.get("pin") or "").strip()
+    pin_confirm = (request.form.get("pin_confirm") or "").strip()
+    if not re.fullmatch(r"\d{4,12}", pin):
+        flash("Choose a PIN containing 4–12 digits.", "danger")
+        return render_template("password_reset.html", reset_context=reset_context)
+    if pin != pin_confirm:
+        flash("The PINs do not match. Please try again.", "danger")
+        return render_template("password_reset.html", reset_context=reset_context)
+
+    conn = get_db()
+    try:
+        code_row = conn.execute(
+            "SELECT * FROM password_reset_codes WHERE target_key = ?",
+            (target_key,),
+        ).fetchone()
+        if not code_row:
+            flash("That recovery code is no longer valid. Request a new one.", "warning")
+            return render_template("password_reset.html", reset_context=reset_context)
+
+        now = datetime.now(timezone.utc)
+        if now >= datetime.fromisoformat(code_row["expires_at"]):
+            conn.execute(
+                "DELETE FROM password_reset_codes WHERE target_key = ?",
+                (target_key,),
+            )
+            conn.commit()
+            flash("That recovery code expired. Request a new one.", "warning")
+            return render_template("password_reset.html", reset_context=reset_context)
+        if code_row["attempts"] >= 5:
+            flash("Too many incorrect codes. Request a new recovery code.", "danger")
+            return render_template("password_reset.html", reset_context=reset_context)
+
+        submitted_code = (request.form.get("code") or "").strip()
+        if not re.fullmatch(r"\d{6}", submitted_code) or not secrets.compare_digest(
+            hash_code(submitted_code, bytes.fromhex(code_row["salt"])),
+            code_row["code_hash"],
+        ):
+            attempts = code_row["attempts"] + 1
+            conn.execute(
+                "UPDATE password_reset_codes SET attempts = ? WHERE target_key = ?",
+                (attempts, target_key),
+            )
+            conn.commit()
+            flash(
+                "Incorrect recovery code. Request a new code if you reach the attempt limit.",
+                "danger",
+            )
+            return render_template("password_reset.html", reset_context=reset_context)
+
+        if role == "seller":
+            updated = conn.execute(
+                "UPDATE users SET pin = ? WHERE role = 'seller' AND mobile = ?",
+                (hash_pin(pin), mobile),
+            )
+        else:
+            updated = conn.execute(
+                "UPDATE customers SET pin_hash = ? WHERE shop_id = ? AND mobile = ?",
+                (hash_pin(pin), shop_id, mobile),
+            )
+        if updated.rowcount != 1:
+            conn.rollback()
+            flash("The account could not be updated. Request a new recovery code.", "danger")
+            return render_template("password_reset.html", reset_context=reset_context)
+
+        conn.execute(
+            "DELETE FROM password_reset_codes WHERE target_key = ?",
+            (target_key,),
+        )
+        conn.commit()
+        flash("Your PIN was updated. You can now sign in with the new PIN.", "success")
+        return redirect(url_for("login", role=role))
     finally:
         conn.close()
 
@@ -716,8 +943,15 @@ def seller_handle_reg_request(request_id: int, action: str):
             ).fetchone()
             if not exists:
                 conn.execute(
-                    "INSERT INTO customers (shop_id, name, mobile, address, credit_limit, created_at) VALUES (?, ?, ?, ?, 5000, ?)",
-                    (shop_id, req["name"], req["mobile"], req["address"], datetime.now().strftime("%Y-%m-%d %H:%M")),
+                    "INSERT INTO customers (shop_id, name, mobile, address, credit_limit, created_at, pin_hash) VALUES (?, ?, ?, ?, 5000, ?, ?)",
+                    (
+                        shop_id,
+                        req["name"],
+                        req["mobile"],
+                        req["address"],
+                        datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        req["pin_hash"],
+                    ),
                 )
             conn.execute("UPDATE registration_requests SET status = 'approved' WHERE request_id = ?", (request_id,))
             conn.commit()

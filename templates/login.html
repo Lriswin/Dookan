@@ -3,14 +3,36 @@
 {% block body_class %}dk-login-hero{% endblock %}
 
 {% block content %}
-<!-- Main Centered Container -->
-<div class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
-  
-  <!-- The Green Box -->
-  <div class="dk-preview-shell p-4 p-md-5 rounded-5 shadow-lg w-100" style="max-width: 500px;">
-    
-    <!-- The White Login Box Inside -->
-    <div class="dk-card p-4 rounded-4 bg-white">
+<div class="container dk-login-page">
+  <div class="dk-login-layout">
+    <section class="dk-pasal-story" aria-label="DOKAN local shop preview">
+      <div class="dk-pasal-smiles" aria-label="Friendly local shop">
+        <span>😊</span><span>🙂</span><span>🛍️</span>
+      </div>
+      <h1 class="dk-pasal-headline">
+        {{ 'आफ्नो पासल, अझ स्मार्ट' if lang == 'ne' else 'Your local pasal,' }}<br>
+        <span>{{ 'धेरै सजिलो!' if lang == 'ne' else 'made simple.' }}</span>
+      </h1>
+      <p class="dk-pasal-copy">
+        {{ 'हिसाब, उधारो, स्टक र घर डेलिभरी—सबै एउटै ठाउँमा।' if lang == 'ne' else 'Khata, udharo, stock and home delivery—all in one place.' }}
+      </p>
+
+      <div class="dk-pasal-art">
+        <img src="{{ url_for('static', filename='images/dokan-hero.jpg') }}" alt="Nepali pasal and digital khata illustration">
+        <span class="visually-hidden">Live In-Stock Items at {{ primary_shop.shop_name if primary_shop else 'DOKAN' }}</span>
+        <div class="dk-pasal-float dk-pasal-float-left">
+          <i class="bi bi-journal-check"></i>
+          <span>{{ 'आजको हिसाब' if lang == 'ne' else 'Today’s khata' }}</span>
+        </div>
+        <div class="dk-pasal-float dk-pasal-float-right">
+          <i class="bi bi-bag-check"></i>
+          <span>{{ 'घर डेलिभरी' if lang == 'ne' else 'Home delivery' }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="dk-login-panel" aria-label="Login">
+      <div class="dk-card p-4 p-md-4 rounded-4 bg-white">
       
       <!-- Header -->
       <div class="d-flex align-items-center gap-3 mb-4">
@@ -20,33 +42,6 @@
           <p class="text-muted small mb-0">{{ t.login_tagline }}</p>
         </div>
       </div>
-
-      {% if unregistered_shop %}
-      <!-- Unregistered Customer Alert + Request to Register -->
-      <div class="alert alert-warning border-warning rounded-4 p-3 mb-3">
-        <div class="fw-bold mb-1"><i class="bi bi-person-exclamation me-1"></i> {{ t.not_registered_title }}</div>
-        <p class="small mb-2">
-          <strong>{{ entered_mobile }}</strong> {{ t.not_registered_desc }} <strong>{{ unregistered_shop.shop_name }}</strong>.
-          {{ t.visit_or_call }} <a href="tel:{{ unregistered_shop.phone }}" class="fw-bold">{{ unregistered_shop.phone }}</a>, {{ t.or_send_req }}
-        </p>
-        <form method="POST" action="{{ url_for('request_register') }}" class="row g-2">
-          <input type="hidden" name="shop_id" value="{{ unregistered_shop.shop_id }}">
-          <input type="hidden" name="name" value="{{ entered_name }}">
-          <input type="hidden" name="mobile" value="{{ entered_mobile }}">
-          <div class="col-12">
-            <input type="text" name="address" class="form-control form-control-sm rounded-3" placeholder="{{ t.landmark_ph }}">
-          </div>
-          <div class="col-12">
-            <input type="text" name="note" class="form-control form-control-sm rounded-3" placeholder="{{ t.note_owner_ph }}">
-          </div>
-          <div class="col-12">
-            <button type="submit" class="btn btn-saffron btn-sm w-100">
-              <i class="bi bi-send-check me-1"></i> {{ t.request_register_btn }}
-            </button>
-          </div>
-        </form>
-      </div>
-      {% endif %}
 
       <!-- Role Switch Tabs -->
       <div class="dk-role-tabs mb-4" role="tablist">
@@ -83,7 +78,7 @@
           <label class="form-label fw-semibold small">{{ t.seller_pin }}</label>
           <div class="input-group">
             <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
-            <input type="password" name="pin" id="pinInput" class="form-control" placeholder="1234" value="1234">
+            <input type="password" name="seller_pin" id="pinInput" class="form-control" placeholder="••••" autocomplete="current-password" {{ 'required' if selected_role == 'seller' else '' }}>
           </div>
           <div class="form-text">{{ t.pin_hint }} <code>1234</code>.</div>
         </div>
@@ -100,13 +95,24 @@
             </select>
           </div>
           <div class="form-text">{{ t.customer_hint }}</div>
+          <label for="customerPinInput" class="form-label fw-semibold small mt-3">{{ t.customer_pin }}</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
+            <input type="password" name="pin" id="customerPinInput" class="form-control" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" autocomplete="current-password" placeholder="••••" {{ 'required' if selected_role == 'customer' else '' }}>
+          </div>
         </div>
 
         <button type="submit" class="btn btn-dokan w-100 py-2 fs-6 mb-3" id="loginSubmitBtn">
           <i class="bi bi-box-arrow-in-right me-1"></i>
           <span id="loginBtnText">{{ t.open_seller_btn if selected_role == 'seller' else t.open_customer_btn }}</span>
         </button>
+        <button type="submit" class="btn btn-outline-success w-100 py-2 mb-2 {{ '' if selected_role == 'customer' else 'd-none' }}" id="requestAccessBtn" formaction="{{ url_for('request_register') }}" formmethod="POST">
+          <i class="bi bi-person-plus me-1"></i>{{ t.request_register_btn }}
+        </button>
       </form>
+      <div class="text-center small mb-3">
+        <a href="{{ url_for('password_reset', role=selected_role) }}" id="forgotPinLink" class="link-secondary">{{ t.forgot_pin }}</a>
+      </div>
 
       <!-- Register New Shop Link (Moved from Demo Box) -->
       <div class="text-center mt-2">
@@ -115,6 +121,8 @@
         </button>
       </div>
 
+      </div>
+    </section>
     </div>
   </div>
 </div>
@@ -180,6 +188,10 @@
     const sellerFields = document.getElementById('sellerFields');
     const custFields = document.getElementById('customerFields');
     const btnText = document.getElementById('loginBtnText');
+    const sellerPin = document.getElementById('pinInput');
+    const customerPin = document.getElementById('customerPinInput');
+    const requestAccessBtn = document.getElementById('requestAccessBtn');
+    const forgotPinLink = document.getElementById('forgotPinLink');
 
     if (role === 'seller') {
       sellerTab.classList.add('active');
@@ -187,14 +199,27 @@
       sellerFields.classList.remove('d-none');
       custFields.classList.add('d-none');
       btnText.textContent = I18N_LOGIN.sellerBtn;
+      sellerPin.required = true;
+      sellerPin.disabled = false;
+      customerPin.required = false;
+      customerPin.disabled = true;
+      requestAccessBtn.classList.add('d-none');
     } else {
       custTab.classList.add('active');
       sellerTab.classList.remove('active');
       custFields.classList.remove('d-none');
       sellerFields.classList.add('d-none');
       btnText.textContent = I18N_LOGIN.customerBtn;
+      sellerPin.required = false;
+      sellerPin.disabled = true;
+      customerPin.required = true;
+      customerPin.disabled = false;
+      requestAccessBtn.classList.remove('d-none');
     }
+    forgotPinLink.href = "{{ url_for('password_reset') }}?role=" + role;
   }
+
+  switchRole(document.getElementById('roleInput').value);
 
   // Kept the fillDemo function in case you ever want to re-enable auto-fill later
   function fillDemo(role, name, mobile, pin) {
