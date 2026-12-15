@@ -137,16 +137,174 @@ def generate_next_order_id(conn) -> str:
     return f"ORD-{max_num + 1:03d}"
 
 
+def add_notification(
+    conn,
+    recipient_role: str,
+    recipient_id: int,
+    shop_id: int,
+    notification_key: str,
+    title: str,
+    message: str,
+    target_url: str,
+) -> None:
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO notifications
+            (recipient_role, recipient_id, shop_id, notification_key, title, message, target_url, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            recipient_role,
+            recipient_id,
+            shop_id,
+            notification_key,
+            title,
+            message,
+            target_url,
+            datetime.now().strftime("%Y-%m-%d %H:%M"),
+        ),
+    )
+
+
+def sync_notifications(conn, role: str, recipient_id: int, shop_id: int) -> None:
+    """Create notifications for active access requests, overdue udharo, and empty stock."""
+    lang = TRANSLATIONS.get(current_lang(), TRANSLATIONS["en"])
+    active_keys: dict[str, set[str]] = {
+        "access-request:": set(),
+        "udharo-due:": set(),
+    }
+
+    if role == "seller":
+        requests = conn.execute(
+            "SELECT request_id, name, mobile FROM registration_requests WHERE shop_id = ? AND status = 'pending'",
+            (shop_id,),
+        ).fetchall()
+        for req in requests:
+            key = f"access-request:{req['request_id']}"
+            active_keys["access-request:"].add(key)
+            add_notification(
+                conn,
+                role,
+                recipient_id,
+                shop_id,
+                key,
+                lang["notification_access_request"],
+                f"{req['name']} ({req['mobile']}) requested access to your shop.",
+                url_for("seller_dashboard", tab="udharo"),
+            )
+
+        due_rows = conn.execute(
+            """
+            SELECT u.txn_id, u.customer_id, u.remaining, u.due_date, c.name
+            FROM udharo_txns u
+            JOIN customers c ON c.customer_id = u.customer_id
+            WHERE u.shop_id = ? AND u.remaining > 0 AND u.due_date <= ?
+            """,
+            (shop_id, date.today().isoformat()),
+        ).fetchall()
+        for txn in due_rows:
+            key = f"udharo-due:{txn['txn_id']}"
+            active_keys["udharo-due:"].add(key)
+            add_notification(
+                conn,
+                role,
+                recipient_id,
+                shop_id,
+                key,
+                lang["notification_due_udharo"],
+                f"{txn['name']} has Rs {txn['remaining']:.0f} due (due date: {txn['due_date']}).",
+                url_for("seller_dashboard", tab="udharo"),
+            )
+
+        active_keys["out-of-stock:"] = set()
+        products = conn.execute(
+            "SELECT product_id, name FROM products WHERE shop_id = ? AND stock <= 0 AND is_available = 1",
+            (shop_id,),
+        ).fetchall()
+        for product in products:
+            key = f"out-of-stock:{product['product_id']}"
+            active_keys["out-of-stock:"].add(key)
+            add_notification(
+                conn,
+                role,
+                recipient_id,
+                shop_id,
+                key,
+                lang["notification_out_of_stock"],
+                f"{product['name']} is out of stock.",
+                url_for("seller_dashboard", tab="stock"),
+            )
+    else:
+        due_rows = conn.execute(
+            """
+            SELECT txn_id, remaining, due_date, description
+            FROM udharo_txns
+            WHERE shop_id = ? AND customer_id = ? AND remaining > 0 AND due_date <= ?
+            """,
+            (shop_id, recipient_id, date.today().isoformat()),
+        ).fetchall()
+        for txn in due_rows:
+            key = f"udharo-due:{txn['txn_id']}"
+            active_keys["udharo-due:"].add(key)
+            add_notification(
+                conn,
+                role,
+                recipient_id,
+                shop_id,
+                key,
+                lang["notification_due_udharo"],
+                f"{txn['description']}: Rs {txn['remaining']:.0f} due (due date: {txn['due_date']}).",
+                url_for("customer_dashboard", shop_code=session.get("shop_code")),
+            )
+
+    for prefix, keys in active_keys.items():
+        existing = conn.execute(
+            """
+            SELECT notification_id, notification_key FROM notifications
+            WHERE recipient_role = ? AND recipient_id = ? AND shop_id = ?
+                AND notification_key LIKE ?
+            """,
+            (role, recipient_id, shop_id, f"{prefix}%"),
+        ).fetchall()
+        stale_ids = [
+            row["notification_id"]
+            for row in existing
+            if row["notification_key"] not in keys
+        ]
+        if stale_ids:
+            placeholders = ",".join("?" for _ in stale_ids)
+            conn.execute(
+                f"DELETE FROM notifications WHERE notification_id IN ({placeholders})",
+                stale_ids,
+            )
+
+
 @app.context_processor
 def inject_globals():
     """Inject language helper and cart count across templates."""
     lang = current_lang()
     cart = session.get("cart", {})
     cart_count = sum(int(q) for q in cart.values()) if isinstance(cart, dict) else 0
+    notification_unread_count = 0
+    role = session.get("role")
+    recipient_id = session.get("user_id") if role == "seller" else session.get("customer_id")
+    if role in ("seller", "customer") and recipient_id:
+        conn = get_db()
+        try:
+            notification_unread_count = conn.execute(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE recipient_role = ? AND recipient_id = ? AND shop_id = ? AND read_at IS NULL
+                """,
+                (role, recipient_id, session.get("shop_id")),
+            ).fetchone()[0]
+        finally:
+            conn.close()
     return {
         "lang": lang,
         "t": TRANSLATIONS.get(lang, TRANSLATIONS["en"]),
         "cart_count": cart_count,
+        "notification_unread_count": notification_unread_count,
         "today_iso": date.today().isoformat(),
     }
 
@@ -156,6 +314,62 @@ def set_lang(lang_code: str):
     if lang_code in ("en", "ne"):
         session["lang"] = lang_code
     return redirect(request.referrer or url_for("login"))
+
+
+@app.route("/notifications", methods=["GET", "POST"])
+def notification_center():
+    role = session.get("role")
+    recipient_id = session.get("user_id") if role == "seller" else session.get("customer_id")
+    if role not in ("seller", "customer") or not recipient_id:
+        flash("Please log in to view your notifications.", "warning")
+        return redirect(url_for("login", role=role if role in ("seller", "customer") else "seller"))
+
+    shop_id = session["shop_id"]
+    conn = get_db()
+    try:
+        sync_notifications(conn, role, recipient_id, shop_id)
+        conn.commit()
+
+        if request.method == "POST":
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+            if request.form.get("mark_all") == "1":
+                conn.execute(
+                    """
+                    UPDATE notifications SET read_at = ?
+                    WHERE recipient_role = ? AND recipient_id = ? AND shop_id = ? AND read_at IS NULL
+                    """,
+                    (now_str, role, recipient_id, shop_id),
+                )
+            else:
+                notification_id = request.form.get("notification_id", type=int)
+                if notification_id:
+                    conn.execute(
+                        """
+                        UPDATE notifications SET read_at = ?
+                        WHERE notification_id = ? AND recipient_role = ? AND recipient_id = ?
+                            AND shop_id = ? AND read_at IS NULL
+                        """,
+                        (now_str, notification_id, role, recipient_id, shop_id),
+                    )
+            conn.commit()
+            return redirect(url_for("notification_center"))
+
+        notifications = conn.execute(
+            """
+            SELECT * FROM notifications
+            WHERE recipient_role = ? AND recipient_id = ? AND shop_id = ?
+            ORDER BY notification_id DESC LIMIT 100
+            """,
+            (role, recipient_id, shop_id),
+        ).fetchall()
+        unread_count = sum(1 for notification in notifications if notification["read_at"] is None)
+        return render_template(
+            "notifications.html",
+            notifications=notifications,
+            unread_count=unread_count,
+        )
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -299,6 +513,27 @@ def login():
                 session["shop_code"] = shop["shop_code"]
                 session["shop_name"] = shop["shop_name"]
                 session["cart"] = {}
+                approved_request = conn.execute(
+                    """
+                    SELECT request_id FROM registration_requests
+                    WHERE shop_id = ? AND mobile = ? AND status = 'approved'
+                        AND customer_notified = 0
+                    ORDER BY request_id DESC LIMIT 1
+                    """,
+                    (shop["shop_id"], mobile),
+                ).fetchone()
+                if approved_request:
+                    conn.execute(
+                        "UPDATE registration_requests SET customer_notified = 1 WHERE request_id = ?",
+                        (approved_request["request_id"],),
+                    )
+                    conn.commit()
+                    flash(
+                        TRANSLATIONS.get(current_lang(), TRANSLATIONS["en"])[
+                            "access_approved_notice"
+                        ],
+                        "success",
+                    )
                 flash(f"Namaste {customer['name']}! Showing your hisab at {shop['shop_name']}.", "success")
                 return redirect(url_for("customer_dashboard", shop_code=shop["shop_code"]))
 
@@ -369,24 +604,18 @@ def register_shop():
             (shop_code, shop_name, owner_name, mobile, address, mobile, mobile, now_str),
         )
         shop_id = cur.lastrowid
-        user_cur = conn.execute(
+        conn.execute(
             "INSERT INTO users (name, mobile, pin, role, shop_id, created_at) VALUES (?, ?, ?, 'seller', ?, ?)",
             (owner_name, mobile, hash_pin(pin or "1234"), shop_id, now_str),
         )
         conn.commit()
 
-        lang = current_lang()
-        session.clear()
-        session["lang"] = lang
-        session["role"] = "seller"
-        session["user_id"] = user_cur.lastrowid
-        session["user_name"] = owner_name
-        session["mobile"] = mobile
-        session["shop_id"] = shop_id
-        session["shop_code"] = shop_code
-        session["shop_name"] = shop_name
-        flash(f"Badhai cha! '{shop_name}' created. Your customer link is /shop/{shop_code}/", "success")
-        return redirect(url_for("seller_dashboard"))
+        flash(
+            f"'{shop_name}' is registered. Sign in as Seller to open your dashboard. "
+            f"Customer link: /shop/{shop_code}/",
+            "success",
+        )
+        return redirect(url_for("login", role="seller"))
     finally:
         conn.close()
 
@@ -739,6 +968,19 @@ def seller_dashboard():
             (shop_id,),
         ).fetchall()
         low_stock_items = [p for p in products if p["stock"] <= p["min_stock"]]
+        out_of_stock_items = [
+            p for p in products if p["stock"] <= 0 and p["is_available"]
+        ]
+        due_udharo = conn.execute(
+            """
+            SELECT u.*, c.name AS customer_name, c.mobile AS customer_mobile
+            FROM udharo_txns u
+            JOIN customers c ON c.customer_id = u.customer_id
+            WHERE u.shop_id = ? AND u.remaining > 0 AND u.due_date <= ?
+            ORDER BY u.due_date ASC, u.txn_id ASC
+            """,
+            (shop_id, today_s),
+        ).fetchall()
 
         # 4. Orders
         orders_rows = conn.execute(
@@ -787,6 +1029,8 @@ def seller_dashboard():
             (shop_id,),
         ).fetchall()
         pending_requests_count = sum(1 for r in reg_requests if r["status"] == "pending")
+        sync_notifications(conn, "seller", session["user_id"], shop_id)
+        conn.commit()
 
         return render_template(
             "seller_dashboard.html",
@@ -806,6 +1050,8 @@ def seller_dashboard():
             udharo_history=udharo_history,
             products=products,
             low_stock_items=low_stock_items,
+            out_of_stock_items=out_of_stock_items,
+            due_udharo=due_udharo,
             orders=orders,
             payments=payments,
             expenses=expenses,
@@ -816,6 +1062,7 @@ def seller_dashboard():
                 "payments": pending_payments_count,
                 "low_stock": len(low_stock_items),
                 "requests": pending_requests_count,
+                "udharo_due": len(due_udharo),
             },
         )
     finally:
@@ -954,6 +1201,25 @@ def seller_handle_reg_request(request_id: int, action: str):
                     ),
                 )
             conn.execute("UPDATE registration_requests SET status = 'approved' WHERE request_id = ?", (request_id,))
+            customer = conn.execute(
+                "SELECT customer_id FROM customers WHERE shop_id = ? AND mobile = ?",
+                (shop_id, req["mobile"]),
+            ).fetchone()
+            if customer:
+                add_notification(
+                    conn,
+                    "customer",
+                    customer["customer_id"],
+                    shop_id,
+                    f"access-approved:{request_id}",
+                    TRANSLATIONS.get(current_lang(), TRANSLATIONS["en"])[
+                        "notification_access_approved"
+                    ],
+                    TRANSLATIONS.get(current_lang(), TRANSLATIONS["en"])[
+                        "access_approved_notice"
+                    ],
+                    url_for("customer_dashboard", shop_code=session["shop_code"]),
+                )
             conn.commit()
             flash(f"Approved '{req['name']}'! Customer can now enter Customer View.", "success")
         elif action == "reject":
@@ -1327,6 +1593,12 @@ def customer_dashboard(shop_code: str | None = None):
             """,
             (shop_id, customer_id),
         ).fetchall()
+        due_udharo = [
+            txn for txn in udharos
+            if txn["remaining"] > 0 and txn["due_date"] <= date.today().isoformat()
+        ]
+        sync_notifications(conn, "customer", customer_id, shop_id)
+        conn.commit()
 
         orders_rows = conn.execute(
             """
@@ -1357,6 +1629,7 @@ def customer_dashboard(shop_code: str | None = None):
             customer=customer,
             summary=summary,
             udharos=udharos,
+            due_udharo=due_udharo,
             orders=orders,
             payments=payments,
         )

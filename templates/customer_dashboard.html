@@ -27,6 +27,18 @@
   </div>
 </div>
 
+{% if due_udharo %}
+<div class="alert alert-danger rounded-4 mb-4" role="status">
+  <h2 class="h6 fw-bold mb-2"><i class="bi bi-bell-fill me-1"></i>{{ t.notifications }}</h2>
+  <p class="mb-2">{{ t.udharo_due_notification }}</p>
+  <ul class="small mb-0">
+    {% for txn in due_udharo %}
+    <li>{{ txn.description }} — Rs {{ "%.0f"|format(txn.remaining) }} · {{ txn.due_date }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 <!-- 4 Summary Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">

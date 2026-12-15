@@ -16,6 +16,8 @@ Then open **http://127.0.0.1:5000/**
 
 Customers set a 4–12 digit PIN when requesting access. After seller approval, they sign in with their mobile number, selected shop, and PIN. Older customer accounts without a PIN can use **Forgot PIN** to set one.
 
+Seller and Customer use the role tabs on the login page and see separate dashboards. New shop registration returns to Seller login. The bell in either dashboard opens a notification center with unread counts and per-notification or bulk mark-as-read controls. It includes access-request and approval events, due/overdue udharo, and the Seller's out-of-stock alerts.
+
 ## SMS PIN Recovery
 
 PIN recovery sends a one-time code through Sparrow SMS. Create a Sparrow SMS account and configure its API token and approved sender identity in the environment before starting the app:

@@ -87,6 +87,20 @@ def init_db() -> None:
                 attempts INTEGER NOT NULL DEFAULT 0
             );
 
+            CREATE TABLE IF NOT EXISTS notifications (
+                notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                recipient_role TEXT NOT NULL CHECK(recipient_role IN ('seller', 'customer')),
+                recipient_id INTEGER NOT NULL,
+                shop_id INTEGER NOT NULL REFERENCES shops(shop_id) ON DELETE CASCADE,
+                notification_key TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                target_url TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                read_at TEXT DEFAULT NULL,
+                UNIQUE(recipient_role, recipient_id, notification_key)
+            );
+
             CREATE TABLE IF NOT EXISTS products (
                 product_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 shop_id INTEGER NOT NULL REFERENCES shops(shop_id) ON DELETE CASCADE,
@@ -178,14 +192,15 @@ def init_db() -> None:
             """
         )
 
-        for table_name, column_name in (
-            ("customers", "pin_hash"),
-            ("registration_requests", "pin_hash"),
+        for table_name, column_name, column_definition in (
+            ("customers", "pin_hash", "TEXT NOT NULL DEFAULT ''"),
+            ("registration_requests", "pin_hash", "TEXT NOT NULL DEFAULT ''"),
+            ("registration_requests", "customer_notified", "INTEGER NOT NULL DEFAULT 0"),
         ):
             columns = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
             if column_name not in {column["name"] for column in columns}:
                 conn.execute(
-                    f"ALTER TABLE {table_name} ADD COLUMN {column_name} TEXT NOT NULL DEFAULT ''"
+                    f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}"
                 )
 
         existing = conn.execute("SELECT COUNT(*) FROM shops").fetchone()[0]

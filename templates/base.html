@@ -37,6 +37,12 @@
         </div>
 
         {% if session.get('role') == 'seller' %}
+          <a href="{{ url_for('notification_center') }}" class="btn btn-sm btn-outline-warning position-relative rounded-3" aria-label="{{ t.notification_center }}" title="{{ t.notification_center }}">
+            <i class="bi bi-bell-fill"></i>
+            {% if notification_unread_count > 0 %}
+              <span class="badge rounded-pill text-bg-danger ms-1">{{ notification_unread_count }}</span>
+            {% endif %}
+          </a>
           <span class="badge rounded-pill text-bg-success px-3 py-2">
             <i class="bi bi-shop me-1"></i> {{ session.get('shop_name') }}
           </span>
@@ -44,6 +50,12 @@
             <i class="bi bi-box-arrow-right me-1"></i> {{ t.logout }}
           </a>
         {% elif session.get('role') == 'customer' %}
+          <a href="{{ url_for('notification_center') }}" class="btn btn-sm btn-outline-warning position-relative rounded-3" aria-label="{{ t.notification_center }}" title="{{ t.notification_center }}">
+            <i class="bi bi-bell-fill"></i>
+            {% if notification_unread_count > 0 %}
+              <span class="badge rounded-pill text-bg-danger ms-1">{{ notification_unread_count }}</span>
+            {% endif %}
+          </a>
           <a href="{{ url_for('customer_dashboard', shop_code=session.get('shop_code')) }}" class="btn btn-sm btn-outline-secondary rounded-3">
             <i class="bi bi-wallet2 me-1"></i> {{ t.my_hisab }}
           </a>
